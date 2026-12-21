@@ -1,0 +1,51 @@
+name: Phrase mal comprise
+description: Une phrase en français que l'intégration comprend de travers ou refuse.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de remplacer les noms propres à votre maison (prénoms, adresse, noms d'appareils trop particuliers) par des noms neutres. Ce ticket est public.
+  - type: textarea
+    id: phrase
+    attributes:
+      label: La phrase
+      description: Telle qu'elle a été écrite ou transcrite, une par ligne s'il y en a plusieurs.
+      placeholder: allume la lampe du salon
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Ce qui était attendu
+      placeholder: Que la lampe du salon s'allume.
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Ce qui s'est passé
+      description: |
+        La réponse de l'assistant, ou mieux le plan rendu par l'action `assist_fr_offline.process` (Outils de développement > Actions), qui donne l'intention retenue et sa confiance.
+      render: yaml
+    validations:
+      required: true
+  - type: dropdown
+    id: modele
+    attributes:
+      label: Modèle choisi
+      options:
+        - Complet
+        - Complet en demi-précision (fp16)
+        - Complet allégé en int8
+        - Petit
+        - Petit en demi-précision (fp16)
+        - Petit allégé en int8
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'intégration
+      placeholder: 0.4.0
+    validations:
+      required: true

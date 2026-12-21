@@ -4,11 +4,6 @@ import pytest
 from custom_components.assist_fr_offline import engine
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Autorise le chargement de l'intégration pendant les tests."""
-
-
 class FakeClassifier:
     """Classifieur de test : l'intention est donnée par une table phrase -> (intention, confiance)."""
 

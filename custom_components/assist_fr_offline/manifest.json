@@ -1,14 +1,25 @@
 {
   "domain": "assist_fr_offline",
   "name": "Assist FR hors ligne",
-  "codeowners": ["@vifhlab"],
+  "categories": [
+    "ai_voice.voice_assistants"
+  ],
+  "codeowners": [
+    "@vifhlab"
+  ],
   "config_flow": true,
-  "dependencies": ["conversation"],
+  "dependencies": [
+    "conversation"
+  ],
   "documentation": "https://github.com/vifhlab/assist-fr-offline",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/vifhlab/assist-fr-offline/issues",
-  "requirements": ["tokenizers>=0.20.0", "threadpoolctl>=3.1.0"],
+  "requirements": [
+    "numpy>=2.0.0",
+    "tokenizers>=0.20.0",
+    "threadpoolctl>=3.1.0"
+  ],
   "single_config_entry": true,
   "version": "0.4.0"
 }

@@ -1,0 +1,18 @@
+# Réglages des outils de développement. L'intégration elle-même n'a pas besoin de ce fichier.
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Laisse Home Assistant poser son alias httpx avant que respx ne soit importé.
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 150
+
+[tool.ruff.lint]
+# Règles qui repèrent des bogues (noms inconnus, imports inutiles, pièges courants), pas des règles de style.
+select = ["E9", "F", "B"]
+ignore = ["B007"]

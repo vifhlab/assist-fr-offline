@@ -1,0 +1,17 @@
+# Journal des modifications
+
+Les changements notables de chaque version. Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les numéros suivent le [versionnage sémantique](https://semver.org/lang/fr/). Tant que la version commence par 0, un changement de comportement peut arriver dans une version mineure ; il est alors signalé en tête de la version.
+
+## [Non publié]
+
+Première version sous forme d'intégration (0.4.0, en cours d'essai).
+
+### Ajouté
+
+- Agent de conversation « Assist FR hors ligne » pour Assist, en français, sans Internet.
+- Action `assist_fr_offline.process`, qui rend le plan calculé pour une phrase et peut l'exécuter.
+- Six versions du modèle au choix (complet ou petit, en précision complète, en demi-précision fp16 ou allégé en int8), calculées en numpy à partir des fichiers publiés sur Hugging Face, sans ONNX Runtime.
+- Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
+- Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
+
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/commits/main

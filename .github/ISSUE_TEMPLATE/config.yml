@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une faille de sécurité
+    url: https://github.com/vifhlab/assist-fr-offline/security/advisories/new
+    about: Ne pas ouvrir de ticket public pour une faille. Voir SECURITY.md.
+  - name: Question sur le modèle lui-même
+    url: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr/discussions
+    about: Entraînement, données, scores et versions du modèle se discutent sur sa page Hugging Face.

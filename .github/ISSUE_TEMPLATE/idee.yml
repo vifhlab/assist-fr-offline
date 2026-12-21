@@ -1,0 +1,16 @@
+name: Idée ou demande
+description: Une intention qui manque, un type d'appareil non géré, une amélioration.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Ce que vous voudriez pouvoir faire, avec des exemples de phrases si c'est une nouvelle intention.
+    validations:
+      required: true
+  - type: textarea
+    id: contexte
+    attributes:
+      label: Contexte
+      description: Tout ce qui aide à comprendre (type d'appareil, intégration qui le fournit, façon de contourner aujourd'hui).

@@ -1,0 +1,18 @@
+# Mises à jour proposées chaque semaine pour les actions GitHub et les outils de test.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      outils-de-test:
+        patterns: ["*"]

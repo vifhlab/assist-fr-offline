@@ -2,28 +2,50 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  hassfest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
-
   pytest:
+    name: pytest (Home Assistant ${{ matrix.homeassistant }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # La plus ancienne version acceptée (celle de hacs.json) et la version courante,
+        # qui est celle de pytest-homeassistant dans requirements_test.txt.
+        homeassistant: ["2026.11.0", "courante"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      # Les dépendances de Home Assistant ne sont pas toutes figées par le greffon de test : on reprend les
-      # contraintes de la version de Home Assistant qu'il installe (à changer en même temps que le greffon).
-      - run: >-
-          pip install -r requirements_test.txt
-          -c https://raw.githubusercontent.com/home-assistant/core/2026.10.4/homeassistant/package_constraints.txt
-      - run: pytest -q
+      # Le greffon de test installe la version de Home Assistant qui porte son numéro. Les autres dépendances
+      # de Home Assistant ne sont figées que par le fichier de contraintes de cette même version.
+      - name: Installer Home Assistant et les outils de test
+        env:
+          HA_VERSION: ${{ matrix.homeassistant }}
+        run: |
+          version="$HA_VERSION"
+          if [ "$version" = "courante" ]; then
+            version="$(sed -n 's/^pytest-homeassistant==//p' requirements_test.txt)"
+          fi
+          sed "s/^pytest-homeassistant==.*/pytest-homeassistant==$version/" requirements_test.txt > "$RUNNER_TEMP/requirements.txt"
+          pip install -r "$RUNNER_TEMP/requirements.txt" \
+            -c "https://raw.githubusercontent.com/home-assistant/core/$version/homeassistant/package_constraints.txt"
+      - name: Contrôler le code (ruff)
+        run: ruff check .
+      - name: Lancer les tests
+        run: pytest -q

@@ -1,0 +1,71 @@
+name: Bogue
+description: L'intégration ne s'installe pas, ne démarre pas, plante ou se comporte autrement que ce que dit la documentation.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pour une phrase mal comprise, utiliser plutôt le modèle « Phrase mal comprise ».
+        Avant de coller un journal, retirer ce qui est propre à votre maison (noms, adresse, jetons). Ce ticket est public.
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Le problème
+      description: Ce qui se passe, et ce qui était attendu.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Comment le reproduire
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'intégration
+      placeholder: 0.4.0
+    validations:
+      required: true
+  - type: input
+    id: homeassistant
+    attributes:
+      label: Version de Home Assistant
+      placeholder: 2026.12.3
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Type d'installation
+      options:
+        - Home Assistant OS
+        - Home Assistant Container
+        - Autre
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: Par exemple Raspberry Pi 4 (4 Go), mini PC x86-64.
+  - type: dropdown
+    id: modele
+    attributes:
+      label: Modèle choisi
+      options:
+        - Complet
+        - Complet en demi-précision (fp16)
+        - Complet allégé en int8
+        - Petit
+        - Petit en demi-précision (fp16)
+        - Petit allégé en int8
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal
+      description: Les lignes du journal de Home Assistant qui parlent de `assist_fr_offline` (Paramètres > Système > Journaux).
+      render: text

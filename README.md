@@ -1,5 +1,9 @@
 # Assist FR hors ligne
 
+[![Tests](https://github.com/vifhlab/assist-fr-offline/actions/workflows/tests.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/tests.yml)
+[![Validation](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Une intégration Home Assistant qui comprend des commandes écrites en français et pilote la maison **sans Internet et sans grand modèle de langage**. Elle s'appuie sur un petit classifieur d'intentions, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), qui tourne sur le processeur de la machine en une fraction de seconde.
 
 Elle ajoute deux choses à Home Assistant :
@@ -34,19 +38,29 @@ Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres 
 - Français uniquement.
 - Quand elle ne comprend pas, elle le dit et ne fait rien. Elle ne passe pas la main à un autre agent : c'est à régler dans une automatisation si besoin (voir plus bas).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
+
+Il faut Home Assistant 2026.11 ou plus récent.
 
 ### Par le Marketplace de Home Assistant (ex HACS)
 
+[![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
+
+Ce bouton ouvre le dépôt dans le Marketplace de votre Home Assistant. Sinon :
+
 1. Paramètres > Marketplace > menu ⋮ > Dépôts personnalisés.
 2. Ajouter `https://github.com/vifhlab/assist-fr-offline`, type « Intégration ».
-3. Installer « Assist FR hors ligne », puis redémarrer Home Assistant.
+3. Installer « Assist FR hors ligne ».
 
 ### À la main
 
 Copier le dossier `custom_components/assist_fr_offline` dans le dossier `custom_components` de la configuration de Home Assistant, puis redémarrer.
+<!-- ha-marketplace:exclude-end -->
 
-### Configuration
+## Configuration
+
+[![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
 Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Deux réglages :
 
@@ -145,12 +159,15 @@ Tout se passe sur la machine de Home Assistant. La seule connexion sortante est 
 
 ## Développement
 
+Il faut Python 3.14. Les tests utilisent le greffon officiel `pytest-homeassistant`, qui porte le numéro de la version de Home Assistant qu'il installe ; le fichier de contraintes est celui de cette même version :
+
 ```bash
-pip install -r requirements_test.txt -c https://raw.githubusercontent.com/home-assistant/core/2026.10.4/homeassistant/package_constraints.txt
+pip install -r requirements_test.txt -c https://raw.githubusercontent.com/home-assistant/core/2026.12.3/homeassistant/package_constraints.txt
+ruff check .
 pytest -q
 ```
 
-Le fichier de contraintes est celui de la version de Home Assistant installée par le greffon de test.
+Pour proposer une modification ou signaler un problème, voir [CONTRIBUTING.md](CONTRIBUTING.md). Les changements d'une version à l'autre sont dans [CHANGELOG.md](CHANGELOG.md), et la façon de signaler une faille dans [SECURITY.md](SECURITY.md).
 
 Le dossier `core/` (résolution des appareils, lectures, plan) ne dépend pas de Home Assistant. `engine.py` fait le calcul du réseau en numpy ; `tests/test_engine.py` le compare à des sorties PyTorch enregistrées (variable `ASSIST_FR_REF_MODEL` : dossier d'un modèle accompagné de `reference.json`). `engine_int8.py` lit le fichier ONNX int8 sans le paquet `onnx` et fait le calcul quantifié ; `engine_fp16.py` lit le fichier ONNX fp16 et réutilise le calcul de `engine.py`. `tests/test_engine_int8.py` et `tests/test_engine_fp16.py` les comparent aux sorties d'ONNX Runtime sur de minuscules modèles aléatoires (`tests/fixtures/mini_int8/` et `mini_fp16/`, fabriqués par leur `fabrique.py`).
 
