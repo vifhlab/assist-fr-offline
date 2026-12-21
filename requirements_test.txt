@@ -7,7 +7,7 @@ home-assistant-intents
 gazetteer-matcher
 # Dépendances de l'intégration (numpy est fourni par les installations courantes de Home Assistant).
 numpy
-tokenizers>=0.20.0
-threadpoolctl>=3.1.0
+tokenizers>=1.0.0
+threadpoolctl>=3.8.0
 # Contrôle du code.
-ruff==0.16.9
+ruff==0.17.8
