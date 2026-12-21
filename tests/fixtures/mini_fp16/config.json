@@ -1,0 +1,42 @@
+{
+  "add_cross_attention": false,
+  "attention_probs_dropout_prob": 0.1,
+  "bos_token_id": 5,
+  "classifier_dropout": null,
+  "eos_token_id": 6,
+  "hidden_act": "gelu",
+  "hidden_dropout_prob": 0.1,
+  "hidden_size": 32,
+  "id2label": {
+    "0": "intention_0",
+    "1": "intention_1",
+    "2": "intention_2",
+    "3": "intention_3",
+    "4": "intention_4",
+    "5": "intention_5",
+    "6": "intention_6"
+  },
+  "initializer_range": 0.02,
+  "intermediate_size": 64,
+  "is_decoder": false,
+  "label2id": {
+    "intention_0": 0,
+    "intention_1": 1,
+    "intention_2": 2,
+    "intention_3": 3,
+    "intention_4": 4,
+    "intention_5": 5,
+    "intention_6": 6
+  },
+  "layer_norm_eps": 1e-05,
+  "max_position_embeddings": 70,
+  "model_type": "roberta",
+  "num_attention_heads": 4,
+  "num_hidden_layers": 2,
+  "pad_token_id": 1,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.27.1",
+  "type_vocab_size": 1,
+  "use_cache": true,
+  "vocab_size": 40
+}

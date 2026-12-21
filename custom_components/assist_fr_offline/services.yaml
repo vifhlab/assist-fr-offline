@@ -1,0 +1,17 @@
+process:
+  fields:
+    text:
+      required: true
+      example: "allume la lampe du salon"
+      selector:
+        text:
+    execute:
+      default: false
+      selector:
+        boolean:
+    threshold:
+      selector:
+        number:
+          min: 0.5
+          max: 1
+          step: 0.01

@@ -1,0 +1,560 @@
+"""Réponses aux demandes de lecture (capteurs, sécurité en lecture seule, météo, présence, résumé, heure, listes)
+et construction des actions simples hors résolveur (scènes, couleurs, ventilateurs, son, listes).
+
+Aucune donnée personnelle : tout vient du registre et des états de Home Assistant à l'exécution.
+"""
+import re
+from datetime import datetime, timedelta, timezone
+
+from .resolver import STOP, find_areas, norm, number, tok_match, tokens
+
+READ_STOP = STOP | set("""quel quelle quels quelles combien niveau valeur pourcentage taux donne dis moi montre affiche
+ c est ca y a t il elle ils elles on actuel actuelle actuellement maintenant en ce moment etat statut svp stp mon ma mes notre nos
+ son sa ses leur leurs vaut fait faire indique lecture lire capteur capteurs sonde sondes""".split())
+
+DC_WORDS = {
+    "battery": "batterie batteries charge pile piles", "power": "puissance consommation consomme conso watt watts",
+    "energy": "energie consommation conso kwh", "voltage": "tension volt volts", "current": "intensite courant amperes",
+    "carbon_dioxide": "co2 dioxyde carbone air", "pm25": "particules pm2 pm25 air", "pm10": "particules pm10 air",
+    "aqi": "qualite air", "volatile_organic_compounds": "cov air", "volatile_organic_compounds_parts": "cov air",
+    "illuminance": "luminosite lumiere lux", "pressure": "pression", "atmospheric_pressure": "pression",
+    "temperature": "temperature", "humidity": "humidite", "signal_strength": "signal", "wind_speed": "vent",
+    "precipitation": "pluie precipitations", "precipitation_intensity": "pluie", "sound_pressure": "bruit son",
+    "duration": "duree autonomie", "gas": "gaz", "water": "eau", "volume": "volume niveau", "distance": "distance niveau",
+    "moisture": "humidite sol", "speed": "vitesse", "frequency": "frequence", "irradiance": "soleil ensoleillement",
+}
+SYNONYMS = {"onduleur": ["ups"], "onduleurs": ["ups"], "ups": ["onduleur"], "frigo": ["refrigerateur", "fridge"],
+            "lave": ["washing"], "electricite": ["linky", "compteur"], "compteur": ["linky"], "box": ["freebox", "livebox", "bbox"],
+            "voiture": ["car"], "nas": ["nas"], "imprimante": ["printer"]}
+UNIT_FR = {"°C": " °C", "%": " %", "W": " W", "kWh": " kWh", "V": " V", "A": " A", "s": " s", "ppm": " ppm", "lx": " lx"}
+
+SEC_DC = {"door": "porte", "garage_door": "porte de garage", "window": "fenêtre", "opening": "ouverture", "lock": "serrure",
+          "smoke": "fumée", "gas": "gaz", "moisture": "fuite", "carbon_monoxide": "CO", "safety": "sécurité", "tamper": "sabotage"}
+SEC_WORDS = {"porte": {"door", "garage_door", "opening"}, "portes": {"door", "garage_door", "opening"}, "garage": {"garage_door"},
+             "fenetre": {"window"}, "fenetres": {"window"}, "baie": {"window", "door"}, "velux": {"window"}, "ouverture": {"opening", "door", "window"},
+             "ouvertures": {"opening", "door", "window"}, "fumee": {"smoke"}, "incendie": {"smoke"}, "feu": {"smoke"}, "gaz": {"gas"},
+             "fuite": {"moisture"}, "eau": {"moisture"}, "inondation": {"moisture"}, "co": {"carbon_monoxide"}, "monoxyde": {"carbon_monoxide"},
+             "serrure": {"lock"}, "verrou": {"lock"}, "verrouillee": {"lock"}, "portail": {"gate"}, "boite": {"opening"}}
+ALARM_FR = {"disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
+            "armed_vacation": "armée (vacances)", "armed_custom_bypass": "armée (perso)", "triggered": "DÉCLENCHÉE", "pending": "en attente",
+            "arming": "en cours d'armement", "disarming": "en cours de désarmement"}
+WEATHER_FR = {"clear-night": "nuit claire", "cloudy": "nuageux", "fog": "brouillard", "hail": "grêle", "lightning": "orage",
+              "lightning-rainy": "orage et pluie", "partlycloudy": "partiellement nuageux", "pouring": "averses", "rainy": "pluie",
+              "snowy": "neige", "snowy-rainy": "neige et pluie", "sunny": "ensoleillé", "windy": "venteux", "windy-variant": "venteux et nuageux",
+              "exceptional": "exceptionnel"}
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+COLORS = {"rouge": [255, 0, 0], "vert": [0, 255, 0], "verte": [0, 255, 0], "bleu": [0, 0, 255], "bleue": [0, 0, 255], "jaune": [255, 255, 0],
+          "orange": [255, 140, 0], "violet": [148, 0, 211], "violette": [148, 0, 211], "mauve": [180, 120, 220], "rose": [255, 105, 180],
+          "cyan": [0, 255, 255], "turquoise": [64, 224, 208], "magenta": [255, 0, 255], "ambre": [255, 191, 0], "or": [255, 200, 60],
+          "dore": [255, 200, 60], "indigo": [75, 0, 130], "lavande": [200, 160, 255], "corail": [255, 127, 80]}
+WHITE_K = {"chaud": 2700, "chaude": 2700, "froid": 6500, "froide": 6500, "neutre": 4000, "naturel": 4000, "naturelle": 4000, "jour": 5500}
+HELP = "Ex : allume X, ferme le volet, température, batterie onduleur, conso, porte, alarme, météo, scène, liste, qui est là, heure"
+
+
+def fmt_val(s):
+    st = s.get("state")
+    u = s.get("attributes", {}).get("unit_of_measurement") or ""
+    try:
+        f = float(st)
+        if u == "s" and f >= 60:
+            return f"{int(f // 60)} min"
+        st = f"{f:.1f}".rstrip("0").rstrip(".") if abs(f) < 1000 else str(round(f))
+    except (TypeError, ValueError):
+        return {"on": "oui", "off": "non", "unavailable": "indisponible", "unknown": "inconnu", "Online": "sur secteur", "OL": "sur secteur",
+                "On Battery": "SUR BATTERIE", "OB": "SUR BATTERIE", "Low Battery": "BATTERIE FAIBLE", "LB": "BATTERIE FAIBLE"}.get(st, st)
+    return st + UNIT_FR.get(u, (" " + u) if u else "")
+
+
+def since(s):
+    try:
+        t = datetime.fromisoformat(s["last_changed"].replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return ""
+    m = int((datetime.now(timezone.utc) - t).total_seconds() // 60)
+    if m < 1:
+        return ""
+    if m < 60:
+        return f" depuis {m} min"
+    if m < 48 * 60:
+        return f" depuis {m // 60} h"
+    return f" depuis {m // 1440} j"
+
+
+def area_name(reg, aid):
+    return next((a["name"] for a in reg["areas"] if a["id"] == aid), None)
+
+
+def ent_tokens(reg, e, states, extra=True):
+    words = [e["name"]] + e.get("aliases", [])
+    an = area_name(reg, e.get("area"))
+    if an:
+        words.append(an)
+    toks = set()
+    for w in words:
+        toks |= set(tokens(w))
+    if extra:
+        dc = states.get(e["entity_id"], {}).get("attributes", {}).get("device_class")
+        if dc in DC_WORDS:
+            toks |= set(DC_WORDS[dc].split())
+    return toks
+
+
+def query_tokens(text):
+    out = []
+    for t in tokens(text):
+        if t in READ_STOP or len(t) < 2:
+            continue
+        out.append(t)
+        out += SYNONYMS.get(t, [])
+    return out
+
+
+def score(qt, et):
+    tot = 0.0
+    for q in qt:
+        tot += max((tok_match(q, t) for t in et), default=0.0)
+    return tot
+
+
+def label(reg, e, dup_names):
+    an = area_name(reg, e.get("area"))
+    return e["name"] if (dup_names or not an) else an
+
+
+# ---------- lectures ----------
+
+def climate_or_sensor(text, intent, reg, states):
+    """Températures / humidité des thermomètres (capteurs exposés à Assist en priorité)."""
+    dc = "temperature" if intent == "query_temperature" else "humidity"
+    toks = tokens(text)
+    area_ids = find_areas(toks, reg["areas"])
+    cands = [e for e in reg["all"] if e["domain"] == "sensor" and not e["technical"]
+             and states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") == dc]
+    exp = [e for e in cands if e["exposed"]]
+    cands = exp or cands
+    # thermomètres d'ambiance : écarter consignes, processeurs, disques, véhicules, sondes internes
+    amb = [e for e in cands if not re.search(r"regle|consigne|cible|target|cpu|gpu|disque|disk|nas|ugreen|processeur|batterie|interne|moteur|eau|setpoint",
+                                             norm(e["name"]))]
+    cands = amb or cands
+    qt = [t for t in query_tokens(text) if t not in ("temperature", "temperatures", "humidite", "fait", "chaud", "froid", "degres", "degre")]
+    if area_ids:
+        sel = [e for e in cands if e.get("area") in area_ids]
+    elif qt:
+        sc = [(score(qt, ent_tokens(reg, e, states, False)), e) for e in cands]
+        best = max((s for s, _ in sc), default=0)
+        sel = [e for s, e in sc if s >= 0.8 and s >= best - 0.05] if best >= 0.8 else cands
+    else:
+        # toutes les pièces : un thermomètre par pièce (de préférence nommé thermomètre/sonde), sans les capteurs hors pièce
+        live = [e for e in cands if (e.get("area") or re.search(r"thermo|sonde", norm(e["name"])))
+                and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
+        per = {}
+        for e in sorted(live, key=lambda e: 0 if re.search(r"thermo|sonde|hygro", norm(e["name"])) else 1):
+            per.setdefault(e.get("area") or e["entity_id"], e)
+        sel = list(per.values()) or cands
+    sel = [e for e in sel if states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
+    if not sel:
+        return None
+    areas_seen = [e.get("area") for e in sel]
+    dup = len(set(areas_seen)) < len(areas_seen)
+    if len(sel) == 1:
+        e = sel[0]
+        return f"{label(reg, e, dup)} : {fmt_val(states[e['entity_id']])}"
+
+    def short(e):
+        t = re.sub(r"(?i)\b(thermom[eè]tre|temp[ée]rature|temperature|humidit[ée]|capteur|sonde)\b", "", label(reg, e, dup))
+        return re.sub(r"\s+", " ", t).strip() or label(reg, e, dup)
+
+    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12])
+
+
+def query_sensor(text, reg, states):
+    qt = query_tokens(text)
+    if not qt or set(qt) <= {"courant", "secteur", "electricite", "jus", "maison", "appart", "appartement", "chez", "encore", "bien", "toujours", "coupure", "coupe", "panne"}:
+        # « courant » : état secteur des onduleurs (NUT) si présents
+        ups = [e for e in reg["all"] if e["domain"] == "sensor" and re.search(r"(ups|onduleur).*(etat|status)$|^(etat|status).*(ups|onduleur)", norm(e["name"]))
+               and not re.search(r"\bcode\b", norm(e["name"]))]
+        if ups:
+            return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in ups[:4])
+        if not qt:
+            return None
+    cands = [e for e in reg["all"] if e["domain"] in ("sensor", "binary_sensor") and not e["technical"]]
+    sc = []
+    for e in cands:
+        s = score(qt, ent_tokens(reg, e, states))
+        if s >= 1.0:
+            sc.append((s, e))
+    if not sc:
+        return None
+    best = max(s for s, _ in sc)
+    sel = [e for s, e in sorted(sc, key=lambda x: -x[0]) if s >= best - 0.05]
+    sel = [e for e in sel if states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown")] or sel
+    if len(sel) > 4 and best < 2:
+        return "Précise : " + ", ".join(e["name"] for e in sel[:4]) + "…"
+    return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in sel[:4])
+
+
+def sec_state(e, s):
+    st = s.get("state")
+    if e["domain"] == "alarm_control_panel":
+        return ALARM_FR.get(st, st)
+    if e["domain"] == "lock":
+        return {"locked": "verrouillée", "unlocked": "déverrouillée", "jammed": "bloquée", "open": "ouverte"}.get(st, st)
+    if e["domain"] == "cover":
+        return {"open": "ouvert", "closed": "fermé", "opening": "en ouverture", "closing": "en fermeture"}.get(st, st)
+    dc = s.get("attributes", {}).get("device_class")
+    if dc in ("smoke", "gas", "moisture", "carbon_monoxide", "safety", "tamper"):
+        return {"on": "ALERTE", "off": "rien"}.get(st, st)
+    if dc == "lock":
+        return {"on": "déverrouillée", "off": "verrouillée"}.get(st, st)
+    return {"on": "ouverte", "off": "fermée"}.get(st, st)
+
+
+def query_security(text, reg, states):
+    toks = tokens(text)
+    area_ids = find_areas(toks, reg["areas"])
+    want_alarm = any(t.startswith("alarm") for t in toks)
+    want_dc = set()
+    for t in toks:
+        want_dc |= SEC_WORDS.get(t, set())
+
+    def kind(e):
+        if e["domain"] == "alarm_control_panel":
+            return "alarm"
+        if e["domain"] == "lock":
+            return "lock"
+        dc = states.get(e["entity_id"], {}).get("attributes", {}).get("device_class")
+        if e["domain"] == "cover" and dc in ("gate", "garage"):
+            return "gate" if dc == "gate" else "garage_door"
+        if e["domain"] == "binary_sensor" and dc in SEC_DC:
+            return dc
+        return None
+
+    cands = [(kind(e), e) for e in reg["all"] if not e["technical"]]
+    cands = [(k, e) for k, e in cands if k]
+    if want_alarm and not want_dc:
+        sel = [e for k, e in cands if k == "alarm"]
+    elif want_dc:
+        sel = [e for k, e in cands if k in want_dc]
+    else:
+        sel = [e for k, e in cands if k in ("alarm", "door", "window", "garage_door", "gate", "smoke", "moisture", "gas")]
+    if area_ids:
+        sel = [e for e in sel if e.get("area") in area_ids] or sel
+    qt = [t for t in query_tokens(text) if t not in SEC_WORDS and not t.startswith("alarm")
+          and t not in ("ouvert", "ouverte", "ouverts", "ouvertes", "ferme", "fermee", "fermes", "fermees", "activee", "active", "armee")]
+    if qt:
+        sc = [(score(qt, ent_tokens(reg, e, states, False)), e) for e in sel]
+        best = max((s for s, _ in sc), default=0)
+        if best >= 0.8:
+            sel = [e for s, e in sc if s >= best - 0.05]
+    # appareils rangés dans une pièce d'abord (écarte souvent véhicules et doublons), puis ceux exposés à Assist
+    sel.sort(key=lambda e: (e.get("area") is None, not e["exposed"]))
+    with_area = [e for e in sel if e.get("area") or e["domain"] == "alarm_control_panel"]
+    if with_area:
+        sel = with_area
+    if not sel:
+        return None
+    plural = any(t.endswith("s") and t in SEC_WORDS for t in toks) or not want_dc
+    if len(sel) > 6 and plural:
+        # beaucoup d'éléments : on ne cite que ce qui est ouvert / en alerte, plus l'alarme
+        alarms = [e for e in sel if e["domain"] == "alarm_control_panel"]
+        bad = [e for e in sel if e not in alarms and states[e["entity_id"]].get("state") in ("on", "open", "unlocked")]
+        parts = [f"{e['name']} : {sec_state(e, states[e['entity_id']])}" for e in alarms[:3]]
+        parts.append("Ouvert/alerte : " + (", ".join(e["name"] for e in bad[:5]) if bad else "rien"))
+        return ". ".join(parts)
+    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']])}" for e in sel[:6])
+
+
+def summary(reg, states):
+    parts = []
+    alarms = [e for e in reg["all"] if e["domain"] == "alarm_control_panel"]
+    if alarms:
+        parts.append("Alarme " + ", ".join(f"{e['name']} {ALARM_FR.get(states[e['entity_id']]['state'], states[e['entity_id']]['state'])}" for e in alarms[:3]))
+    opened = [e for e in reg["all"] if e["domain"] == "binary_sensor" and e.get("area") and not e["technical"]
+              and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("door", "window", "garage_door", "opening")
+              and states[e["entity_id"]].get("state") == "on"]
+    parts.append("Ouvert : " + (", ".join(e["name"] for e in opened[:4]) if opened else "rien"))
+    alerts = [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
+              and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("smoke", "gas", "moisture", "carbon_monoxide")
+              and states[e["entity_id"]].get("state") == "on"]
+    if alerts:
+        parts.append("ALERTE : " + ", ".join(e["name"] for e in alerts[:3]))
+    lights = [e for e in reg["entities"] if e["domain"] == "light" and states.get(e["entity_id"], {}).get("state") == "on"]
+    parts.append(f"Lumières allumées : {len(lights)}")
+    return ". ".join(parts)
+
+
+def query_weather(text, reg, states, forecast_fn):
+    ws = [e for e in reg["all"] if e["domain"] == "weather"]
+    if not ws:
+        return None
+    e = ws[0]
+    s = states[e["entity_id"]]
+    a = s.get("attributes", {})
+    nt = norm(text).split()
+    day = 1 if "demain" in nt else (2 if "apres" in nt and "demain" in nt else 0)
+    if day or any(w in nt for w in ("prevision", "previsions", "pleuvoir", "pluie", "semaine", "aujourd", "journee")):
+        try:
+            fc = forecast_fn(e["entity_id"])
+        except Exception:  # noqa: BLE001 - une prévision indisponible ne doit pas empêcher de donner le temps actuel
+            fc = []
+        if len(fc) > day:
+            f = fc[day]
+            lab = ["Aujourd'hui", "Demain", "Après-demain"][day]
+            txt = f"{lab} : {WEATHER_FR.get(f.get('condition'), f.get('condition'))}"
+            if f.get("temperature") is not None:
+                txt += f", max {round(f['temperature'])}°"
+            if f.get("templow") is not None:
+                txt += f", min {round(f['templow'])}°"
+            if f.get("precipitation_probability") is not None:
+                txt += f", pluie {f['precipitation_probability']} %"
+            return txt
+    txt = f"Météo : {WEATHER_FR.get(s.get('state'), s.get('state'))}"
+    if a.get("temperature") is not None:
+        txt += f", {a['temperature']}{a.get('temperature_unit', '°C')}"
+    if a.get("humidity") is not None:
+        txt += f", humidité {a['humidity']} %"
+    return txt
+
+
+def query_presence(text, reg, states):
+    ps = [e for e in reg["all"] if e["domain"] == "person"]
+    if not ps:
+        return None
+    qt = query_tokens(text)
+    sc = [(score(qt, set(tokens(e["name"]))), e) for e in ps]
+    named = [e for s, e in sc if s >= 0.9]
+    sel = named or ps
+
+    def where(st):
+        return {"home": "à la maison", "not_home": "pas à la maison"}.get(st, st)
+
+    return ", ".join(f"{e['name'].split()[0]} : {where(states[e['entity_id']]['state'])}" for e in sel)
+
+
+def time_reply(text, now_fn):
+    d = now_fn()
+    nt = norm(text).split()
+    if any(w in nt for w in ("jour", "date", "combien", "mois", "annee")) and "heure" not in nt:
+        return f"Nous sommes le {JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year}"
+    return f"Il est {d.hour:02d}:{d.minute:02d}"
+
+
+def todo_target(text, reg, states):
+    ls = [e for e in reg["all"] if e["domain"] == "todo"]
+    if not ls:
+        return None
+    qt = query_tokens(text)
+    sc = [(score([t for t in qt if t not in ("liste", "listes")], set(tokens(e["name"]))), e) for e in ls]
+    best = max(sc, key=lambda x: x[0])
+    if best[0] >= 0.8:
+        return best[1]
+    return next((e for e in ls if re.search(r"course|shopping", norm(e["name"]))), ls[0])
+
+
+def todo_item_text(text):
+    t = text.strip().rstrip("?!. ")
+    t = re.sub(r"^(?:peux[- ]tu |tu peux |merci de |il faut )?(?:rajoute[rz]?|ajoute[rz]?|mets?|mettre|note[rz]?|inscris|inscrire|rajouter|ajouter)\s+",
+               "", t, flags=re.I)
+    t = re.sub(r"\s+(?:à|a|sur|dans|en)\s+(?:la|ma|les|mes)\s+listes?\b.*$", "", t, flags=re.I)
+    t = re.sub(r"^(?:du|de la|de l'|des|un|une|les|le|la|l')(?:\s+|(?<='))", "", t, flags=re.I)
+    return t.strip()
+
+
+def todo_list_reply(e, items_fn):
+    items = [i for i in items_fn(e["entity_id"]) if i.get("status") != "completed"]
+    if not items:
+        return f"{e['name']} : vide"
+    return f"{e['name']} : " + ", ".join(i.get("summary", "?") for i in items[:15])
+
+
+def color_data(text):
+    nt = norm(text).split()
+    if "blanc" in nt or "blanche" in nt:
+        k = next((WHITE_K[w] for w in nt if w in WHITE_K), None)
+        return {"color_temp_kelvin": k} if k else {"rgb_color": [255, 255, 255]}
+    c = next((COLORS[w] for w in nt if w in COLORS), None)
+    return {"rgb_color": c} if c else None
+
+
+def fan_pct(text):
+    nt = norm(text)
+    v = number(text)
+    if any(w in nt.split() for w in ("fond", "max", "maximum", "maxi")):
+        return 100
+    if any(w in nt.split() for w in ("min", "minimum", "mini", "doucement")):
+        return 20
+    if v is None:
+        return 66 if "moyen" in nt else None
+    if "vitesse" in nt and v <= 5 and "%" not in text:
+        return min(100, int(round(v * (100 / 3)))) if v <= 3 else int(v * 20)
+    return int(min(v, 100))
+
+
+def match_named(text, cands, reg, states):
+    qt = [t for t in query_tokens(text) if t not in ("scene", "script", "routine", "ambiance", "mode", "lance", "active", "activer",
+                                                       "lancer", "execute", "executer", "demarre", "demarrer", "mets", "passe")]
+    if not qt:
+        return []
+    sc = [(score(qt, set().union(*[set(tokens(n)) for n in [e["name"]] + e.get("aliases", [])])), e) for e in cands]
+    best = max((s for s, _ in sc), default=0)
+    # le nom doit couvrir l'essentiel de la demande : au plus un mot de la phrase sans correspondance
+    if best < 0.8 or best < len(qt) - 1 or best < 0.6 * len(qt):
+        return []
+    return [e for s, e in sc if s >= best - 0.05]
+
+
+# ---------- alarme (écriture, générique) ----------
+ARM_MODES = [  # (mots, service, bit supported_features, libellé)
+    (r"nuit|night|dodo|coucher", "alarm_arm_night", 4, "nuit"),
+    (r"vacances|vacation", "alarm_arm_vacation", 32, "vacances"),
+    (r"presence|maison|home|partiel|partielle|perimetre|perimetrique|interieur|reste", "alarm_arm_home", 1, "présence"),
+    (r"perso|personnalise|custom", "alarm_arm_custom_bypass", 16, "personnalisé"),
+    (r"absence|absent|absente|pars|part|partons|sortie|away|exterieur|total|totale|tout", "alarm_arm_away", 2, "absence"),
+]
+STATE_ARM = {"armed_away": "absence", "armed_home": "présence", "armed_night": "nuit", "armed_vacation": "vacances",
+             "armed_custom_bypass": "personnalisé"}
+
+
+def alarm_plan(text, intent, reg, states, out):
+    """Armer / désarmer une centrale d'alarme exposée à Assist.
+
+    Garde-fous : seuil 0,95 (brain), mots-clés cohérents avec l'intention, code exigé quand la centrale
+    en demande un, refus si la cible est ambiguë.
+    """
+    t = norm(text)
+    if re.search(r"\b(reveil|reveille|incendie|feu|fumee|minuteur|timer|rappel)\b", t):
+        out["reason"] = "pas une alarme de sécurité"
+        return out
+    if not re.search(r"\b(alarme|alarmes|surveillance|securite|protection|centrale|sirene|sirenes|arme|armer|armes|desarme|desarmer|desarmes)\b", t):
+        out["reason"] = "alarme non nommée"
+        return out
+    neg = bool(re.search(r"\b(desarm\w*|desactiv\w*|coupe\w*|arret\w*|stop|eteins|eteindre|enleve|retire)\b", t))
+    pos = bool(re.search(r"\b(arme|armer|armes|active\w*|enclenche\w*|mets|met|mettre|allume\w*|lance\w*)\b", t))
+    if (intent == "alarm_arm" and neg) or (intent == "alarm_disarm" and pos and not neg):
+        out["reason"] = "armer ou désarmer : demande contradictoire"
+        return out
+    panels = [e for e in reg["all"] if e["domain"] == "alarm_control_panel"]
+    exp = [e for e in panels if e["exposed"]]
+    if not exp:
+        out.update(handled=True, reply="Aucune alarme exposée à Assist.")
+        return out
+    sel = exp if len(exp) == 1 else match_named(text, exp, reg, states)
+    if len(sel) != 1:
+        out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in (sel or exp)[:5]) + " ?")
+        return out
+    e = sel[0]
+    st = states.get(e["entity_id"], {})
+    at = st.get("attributes", {})
+    m = re.findall(r"(?<!\d)\d{4,10}(?!\d)", text)
+    code = m[-1] if m else None
+    data = {"code": code} if code else {}
+    if intent == "alarm_disarm":
+        if st.get("state") == "disarmed":
+            out.update(handled=True, reply=f"{e['name']} : déjà désarmée.")
+            return out
+        if at.get("code_format") and not code:
+            out.update(handled=True, ask=True, reply=f"Code requis : désarme {e['name']} <code>")
+            return out
+        out.update(handled=True, calls=[{"service": "alarm_control_panel.alarm_disarm", "entity_id": e["entity_id"], "data": data}],
+                   confirm=f"{e['name']} : désarmement demandé")
+        return out
+    sf = int(at.get("supported_features", 0) or 0)
+    mode = next((x for x in ARM_MODES if re.search(r"\b(" + x[0] + r")\b", t)), None)
+    if mode is None:
+        mode = next((x for x in ARM_MODES[::-1] if not sf or sf & x[2]), ARM_MODES[-1])  # absence par défaut
+    elif sf and not sf & mode[2]:
+        out.update(handled=True, reply=f"{e['name']} ne gère pas le mode {mode[3]}.")
+        return out
+    if st.get("state", "").startswith("armed"):
+        out.update(handled=True, reply=f"{e['name']} : déjà armée ({STATE_ARM.get(st['state'], st['state'])}).")
+        return out
+    if at.get("code_format") and at.get("code_arm_required", True) and not code:
+        out.update(handled=True, ask=True, reply=f"Code requis : arme {e['name']} {mode[3]} <code>")
+        return out
+    out.update(handled=True, calls=[{"service": f"alarm_control_panel.{mode[1]}", "entity_id": e["entity_id"], "data": data}],
+               confirm=f"{e['name']} : armement ({mode[3]}) demandé")
+    return out
+
+
+# ---------- listes : cocher ----------
+def todo_done_text(text):
+    t = text.strip().rstrip("?!. ")
+    t = re.sub(r"^(?:peux[- ]tu |tu peux |merci de )?(?:coche[rz]?|retire[rz]?|enl[eè]ve[rz]?|supprime[rz]?|barre[rz]?|j'ai (?:achet[ée]|pris|trouv[ée])|c'est fait pour)\s+",
+               "", t, flags=re.I)
+    t = re.sub(r"\s+(?:de|à|a|sur|dans|en)\s+(?:la|ma|les|mes)\s+listes?\b.*$", "", t, flags=re.I)
+    t = re.sub(r"^(?:du|de la|de l'|des|un|une|les|le|la|l')(?:\s+|(?<='))", "", t, flags=re.I)
+    return t.strip()
+
+
+def todo_find(item, items):
+    q = norm(item)
+    best, bs = None, 0
+    for i in items:
+        if i.get("status") == "completed":
+            continue
+        s = i.get("summary", "")
+        n = norm(s)
+        sc = 1.0 if n == q else (0.9 if q and (q in n or n in q) else max((tok_match(a, b) for a in q.split() for b in n.split()), default=0))
+        if sc > bs:
+            best, bs = s, sc
+    return best if bs >= 0.8 else None
+
+
+# ---------- select : choisir l'option nommée ----------
+def pick_option(text, options):
+    t = norm(text)
+    toks = t.split()
+    best, bs = None, 0
+    for o in options:
+        on = norm(str(o))
+        ot = on.split()
+        if not ot:
+            continue
+        if re.search(r"\b" + re.escape(on) + r"\b", t):
+            sc = 2 + len(ot)
+        else:
+            sc = sum(max((tok_match(a, b) for b in toks), default=0) for a in ot) / len(ot)
+        if sc > bs:
+            best, bs = o, sc
+    return best if bs >= 0.85 else None
+
+
+# ---------- agenda ----------
+def calendar_reply(text, reg, states, io):
+    cals = [e for e in reg["all"] if e["domain"] == "calendar"]
+    exp = [e for e in cals if e["exposed"]] or cals
+    if not exp:
+        return "Aucun agenda exposé à Assist."
+    named = match_named(text, exp, reg, states) if len(exp) > 1 else []
+    sel = named or exp
+    t = norm(text)
+    now = io.now()
+    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if "apres demain" in t:
+        start, end, lab = day0 + timedelta(days=2), day0 + timedelta(days=3), "après-demain"
+    elif "demain" in t:
+        start, end, lab = day0 + timedelta(days=1), day0 + timedelta(days=2), "demain"
+    elif re.search(r"\bsemaine\b", t):
+        start, end, lab = now, day0 + timedelta(days=7), "7 jours"
+    elif re.search(r"\b(prochain|prochaine|suivant)\b", t):
+        start, end, lab = now, day0 + timedelta(days=30), None
+    else:
+        start, end, lab = now, day0 + timedelta(days=1), "aujourd'hui"
+    res = io.calendar_events([e["entity_id"] for e in sel], start.isoformat(), end.isoformat())
+    evs = []
+    for v in res.values():
+        for ev in (v or {}).get("events", []):
+            evs.append((ev.get("start", ""), ev.get("summary", "?")))
+    evs.sort()
+    if lab is None:
+        evs = evs[:1]
+    if not evs:
+        return f"Rien de prévu ({lab})." if lab else "Rien de prévu dans les 30 jours."
+
+    def fmt(st):
+        if len(st) <= 10:
+            return st[8:10] + "/" + st[5:7]
+        return (st[8:10] + "/" + st[5:7] + " " if lab in ("7 jours", None) else "") + st[11:16]
+
+    return "; ".join(f"{fmt(a)} {b}" for a, b in evs[:6])

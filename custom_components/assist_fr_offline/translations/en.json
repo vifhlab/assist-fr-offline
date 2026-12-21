@@ -1,0 +1,71 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Assist FR offline",
+        "description": "The model is downloaded once from Hugging Face; after that everything runs without Internet access.",
+        "data": {
+          "model": "Model",
+          "threshold": "Minimum confidence to act"
+        },
+        "data_description": {
+          "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured. Only a single instance is possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "model": "Model",
+          "threshold": "Minimum confidence to act"
+        },
+        "data_description": {
+          "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
+        }
+      }
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "complet": "Full (273 MB, most faithful)",
+        "petit": "Small (216 MB, faster)",
+        "complet-fp16": "Full, half precision fp16 (136 MB, about half the memory of Full)",
+        "petit-fp16": "Small, half precision fp16 (108 MB, about half the memory of Small)",
+        "complet-int8": "Full, int8 (69 MB, four times less memory: Raspberry Pi and small machines)",
+        "petit-int8": "Small, int8 (54 MB, lightest in memory)"
+      }
+    }
+  },
+  "issues": {
+    "model_unavailable": {
+      "title": "Assist FR offline: model unavailable",
+      "description": "The model could not be downloaded or verified: {error}\n\nCheck the Internet connection, then reload the integration. Without Internet access, copy the model files ({files}) into `{folder}` and reload the integration."
+    }
+  },
+  "services": {
+    "process": {
+      "name": "Analyse a sentence",
+      "description": "Returns the plan for a French sentence: calls to make, reply to give, or the reason it was declined. Executes nothing unless asked.",
+      "fields": {
+        "text": {
+          "name": "Sentence",
+          "description": "The command or question, in French."
+        },
+        "execute": {
+          "name": "Execute",
+          "description": "Also execute the calls of the plan."
+        },
+        "threshold": {
+          "name": "Minimum confidence",
+          "description": "Overrides the integration's threshold for this call."
+        }
+      }
+    }
+  }
+}

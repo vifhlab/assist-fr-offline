@@ -1,0 +1,166 @@
+# Assist FR hors ligne
+
+Une intégration Home Assistant qui comprend des commandes écrites en français et pilote la maison **sans Internet et sans grand modèle de langage**. Elle s'appuie sur un petit classifieur d'intentions, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), qui tourne sur le processeur de la machine en une fraction de seconde.
+
+Elle ajoute deux choses à Home Assistant :
+
+- un **agent de conversation** (« Assist FR hors ligne »), à choisir dans un assistant vocal ou textuel d'Assist ;
+- une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation.
+
+> Version 0.4.0, en cours d'essai. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+
+## Ce qu'elle sait faire
+
+53 intentions, toutes en français :
+
+- allumer, éteindre, régler : lampes, prises, chauffage, ventilateurs, scènes, boutons, sélecteurs, nombres ;
+- volets, stores, portail, vannes ;
+- serrures et alarme ;
+- lecture et volume des lecteurs multimédias ;
+- robots aspirateurs et tondeuses ;
+- activer ou désactiver une automatisation ;
+- questions : état d'un appareil, température, humidité, capteurs, présence, sécurité, météo, ce qui est allumé, bilan de la maison, heure, agenda ;
+- listes : ajouter, cocher, lire ;
+- aide, et refus de ce qui sort du champ (minuteurs, rappels, recherches…).
+
+Exemples : « allume la lampe du salon », « ferme les volets de la chambre », « quelle température dans le bureau ? », « ajoute du pain à la liste de courses ».
+
+Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
+
+## Ce qu'elle ne fait pas
+
+- Pas de reconnaissance vocale : elle reçoit du texte. Dans Assist, c'est le moteur de transcription choisi dans l'assistant qui s'en charge.
+- Pas de conversation libre : une phrase reçoit une seule intention. Les demandes multiples (« allume le salon et ferme les volets ») ne sont pas découpées.
+- Français uniquement.
+- Quand elle ne comprend pas, elle le dit et ne fait rien. Elle ne passe pas la main à un autre agent : c'est à régler dans une automatisation si besoin (voir plus bas).
+
+## Installation
+
+### Par le Marketplace de Home Assistant (ex HACS)
+
+1. Paramètres > Marketplace > menu ⋮ > Dépôts personnalisés.
+2. Ajouter `https://github.com/vifhlab/assist-fr-offline`, type « Intégration ».
+3. Installer « Assist FR hors ligne », puis redémarrer Home Assistant.
+
+### À la main
+
+Copier le dossier `custom_components/assist_fr_offline` dans le dossier `custom_components` de la configuration de Home Assistant, puis redémarrer.
+
+### Configuration
+
+Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Deux réglages :
+
+| Réglage | Valeur par défaut | Rôle |
+| --- | --- | --- |
+| Modèle | Complet | Complet ou Petit, chacun en précision complète, en demi-précision (fp16) ou allégé en int8 : voir [Le modèle](#le-modèle) |
+| Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
+
+Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne » comme agent de conversation d'un assistant.
+
+## Le modèle
+
+Au premier démarrage, l'intégration télécharge le modèle depuis Hugging Face (une seule fois), vérifie l'empreinte SHA-256 de chaque fichier, puis n'a plus besoin d'Internet. Les empreintes sont revérifiées à chaque démarrage.
+
+Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
+
+Six versions au choix :
+
+| Modèle | Dépôt Hugging Face | Fichier de poids | Mémoire en plus dans Home Assistant |
+| --- | --- | --- | --- |
+| Complet | [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | `model.safetensors`, 273 Mo | environ 385 Mo |
+| Complet en demi-précision (fp16) | le même | `onnx/model_fp16.onnx`, 136 Mo | environ 165 Mo |
+| Complet allégé en int8 | [distilcamembert-ha-intents-fr-int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8) | `onnx/model_int8.onnx`, 69 Mo | environ 100 Mo |
+| Petit | [distilcamembert-ha-intents-fr-small](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | `model.safetensors`, 216 Mo | environ 320 Mo |
+| Petit en demi-précision (fp16) | le même | `onnx/model_fp16.onnx`, 108 Mo | environ 140 Mo |
+| Petit allégé en int8 | [distilcamembert-ha-intents-fr-small-int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small-int8) | `onnx/model_int8.onnx`, 54 Mo | environ 90 Mo |
+
+La mémoire est celle que le chargement du modèle ajoute au processus de Home Assistant, mesurée sur un PC ; elle comprend une trentaine de Mo pour le découpage du texte. Les versions fp16 et int8 gardent leurs poids sur 16 ou 8 bits en mémoire, au prix d'un calcul plus lent. Sur un Raspberry Pi ou une autre petite machine, choisir une version int8 (de l'ordre de 0,1 à 0,2 seconde par phrase sur un Raspberry Pi 4, d'après une estimation faite sur processeur émulé, pas encore mesurée sur un vrai Pi).
+
+**Sans Internet** : copier les fichiers du modèle depuis son dépôt dans `.cache/assist_fr_offline/<modèle>/` (`complet`, `complet-fp16`, `complet-int8`, `petit`, `petit-fp16` ou `petit-int8`), en gardant le rangement du dépôt, puis recharger l'intégration. Il faut `config.json`, `tokenizer.json` et le fichier de poids du tableau. Les fichiers sont acceptés si leurs empreintes sont les bonnes.
+
+Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour Complet et Petit, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
+
+## L'action `assist_fr_offline.process`
+
+```yaml
+action: assist_fr_offline.process
+data:
+  text: "allume la lampe du salon"
+response_variable: plan
+```
+
+| Champ | Rôle |
+| --- | --- |
+| `text` | La phrase (obligatoire) |
+| `execute` | `true` pour exécuter aussi les appels du plan (`false` par défaut : l'action ne fait que calculer) |
+| `threshold` | Confiance minimale pour cet appel (sinon celle de l'intégration) |
+
+La réponse :
+
+| Clé | Contenu |
+| --- | --- |
+| `intent`, `confidence`, `alternatives` | L'intention retenue, sa confiance, les deux suivantes |
+| `handled` | `true` si la phrase a été comprise et qu'il y a quelque chose à faire ou à dire |
+| `calls` | Les appels à faire : `service`, `entity_id`, `data` |
+| `confirm` | La phrase de confirmation à dire après une action |
+| `reply` | La réponse à une question |
+| `ask` | Une demande de précision (« Précise : … ») |
+| `reason` | Pourquoi rien n'est fait, quand `handled` est `false` |
+| `executed`, `failures` | Avec `execute: true` : ce qui a été exécuté et les échecs éventuels |
+
+Exemple d'automatisation qui essaie cette intégration puis passe la main à l'agent d'origine de Home Assistant quand elle ne comprend pas :
+
+```yaml
+actions:
+  - action: assist_fr_offline.process
+    data:
+      text: "{{ phrase }}"
+      execute: true
+    response_variable: plan
+  - if: "{{ not plan.handled }}"
+    then:
+      - action: conversation.process
+        data:
+          text: "{{ phrase }}"
+          agent_id: conversation.home_assistant
+        response_variable: secours
+```
+
+## Sécurité
+
+Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont dans la [fiche du modèle](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr#sécurité-et-limites)). L'intégration ajoute donc ses propres garde-fous :
+
+- sous le seuil de confiance (0,85 par défaut), aucune action n'est exécutée ; les questions, qui ne changent rien dans la maison, sont acceptées à partir de 0,6 ;
+- les actions sensibles (alarme, serrures, portail, garage) exigent une confiance d'au moins 0,95 **et** un verbe explicite dans la phrase ;
+- une question n'exécute jamais rien ;
+- seules les entités exposées à Assist sont concernées.
+
+Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
+
+Autre limite connue : les mots que l'intégration ne reconnaît pas sont ignorés. S'il n'y a qu'une seule lampe exposée, « allume la lampe du bureau » allume cette lampe, même si elle n'est pas au bureau.
+
+## Vie privée
+
+Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée ni enregistrée ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
+
+## Développement
+
+```bash
+pip install -r requirements_test.txt
+pytest -q
+```
+
+Le dossier `core/` (résolution des appareils, lectures, plan) ne dépend pas de Home Assistant. `engine.py` fait le calcul du réseau en numpy ; `tests/test_engine.py` le compare à des sorties PyTorch enregistrées (variable `ASSIST_FR_REF_MODEL` : dossier d'un modèle accompagné de `reference.json`). `engine_int8.py` lit le fichier ONNX int8 sans le paquet `onnx` et fait le calcul quantifié ; `engine_fp16.py` lit le fichier ONNX fp16 et réutilise le calcul de `engine.py`. `tests/test_engine_int8.py` et `tests/test_engine_fp16.py` les comparent aux sorties d'ONNX Runtime sur de minuscules modèles aléatoires (`tests/fixtures/mini_int8/` et `mini_fp16/`, fabriqués par leur `fabrique.py`).
+
+## Licence et sources
+
+Code sous licence MIT, © 2026 vifhlab.
+
+- Modèle : [vifhlab/distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) (MIT), affiné à partir de [cmarkea/distilcamembert-base](https://huggingface.co/cmarkea/distilcamembert-base) (MIT, Delestre et Amar, CAp 2022).
+- Données et scripts d'entraînement : [vifhlab/ha-intents-fr](https://huggingface.co/datasets/vifhlab/ha-intents-fr).
+
+Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
+
+## Soutenir le projet
+
+Ce projet est fait sur du temps libre. Pour encourager la suite : [GitHub Sponsors](https://github.com/sponsors/vifhlab).

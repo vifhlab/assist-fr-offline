@@ -1,0 +1,346 @@
+"""Cœur : classifieur d'intentions + résolveur + plan d'action ou réponse en français.
+
+Ne contient aucune donnée personnelle : le registre vient de Home Assistant à l'exécution.
+Ce module ne dépend pas de Home Assistant ; il reçoit le registre, les états et un objet `io`
+pour les lectures (heure, météo, listes, agendas), et rend un plan que l'appelant exécute.
+"""
+import re
+
+from . import readers as R
+from .resolver import norm, resolve
+
+ACTION_SERVICE = {
+    "turn_on": {"light": "light.turn_on", "switch": "switch.turn_on", "fan": "fan.turn_on", "media_player": "media_player.turn_on", "climate": "climate.turn_on"},
+    "turn_off": {"light": "light.turn_off", "switch": "switch.turn_off", "fan": "fan.turn_off", "media_player": "media_player.turn_off", "climate": "climate.turn_off"},
+    "open": {"cover": "cover.open_cover"}, "close": {"cover": "cover.close_cover"}, "stop": {"cover": "cover.stop_cover"},
+    "set_position": {"cover": "cover.set_cover_position", "light": "light.turn_on"},
+    "set_brightness": {"light": "light.turn_on", "cover": "cover.set_cover_position"},
+    "increase": {"light": "light.turn_on", "media_player": "media_player.volume_up", "cover": "cover.open_cover", "climate": "climate.set_temperature"},
+    "decrease": {"light": "light.turn_on", "media_player": "media_player.volume_down", "cover": "cover.close_cover", "climate": "climate.set_temperature"},
+    "set_temperature": {"climate": "climate.set_temperature"},
+    "set_mode": {"climate": "climate.set_hvac_mode", "select": "select.select_option", "input_select": "input_select.select_option"},
+    "vacuum_start": {"vacuum": "vacuum.start"}, "vacuum_dock": {"vacuum": "vacuum.return_to_base"},
+    "media_pause": {"media_player": "media_player.media_pause"}, "media_resume": {"media_player": "media_player.media_play"},
+    "media_next": {"media_player": "media_player.media_next_track"}, "media_previous": {"media_player": "media_player.media_previous_track"},
+    "set_volume": {"media_player": "media_player.volume_set"},
+    "valve_open": {"valve": "valve.open_valve"}, "valve_close": {"valve": "valve.close_valve"},
+    "mower_start": {"lawn_mower": "lawn_mower.start_mowing"}, "mower_dock": {"lawn_mower": "lawn_mower.dock"},
+    "press_button": {"button": "button.press", "input_button": "input_button.press"},
+    "select_option": {"select": "select.select_option", "input_select": "input_select.select_option", "climate": "climate.set_hvac_mode"},
+    "set_number": {"number": "number.set_value", "input_number": "input_number.set_value"},
+    "automation_on": {"automation": "automation.turn_on"}, "automation_off": {"automation": "automation.turn_off"},
+    "lock": {"lock": "lock.lock"}, "unlock": {"lock": "lock.unlock"},
+}
+ACTION_SERVICE["open"]["lock"] = "lock.unlock"
+ACTION_SERVICE["close"]["lock"] = "lock.lock"
+for _i in ("turn_on", "turn_off"):
+    for _d in ("camera", "siren", "input_boolean"):
+        ACTION_SERVICE[_i][_d] = f"{_d}.{_i}"
+ALARM = {"alarm_arm", "alarm_disarm"}
+SAFE = {"query_state", "list_on", "list_off", "query_temperature", "query_humidity", "time", "help", "query_sensor", "query_security",
+        "summary", "query_weather", "todo_list", "query_presence", "calendar_query"}
+READ_ONLY = ("help", "time", "query_temperature", "query_humidity", "query_sensor", "query_security", "summary",
+             "query_weather", "query_presence", "todo_list", "calendar_query")
+MODES = {"chauffage": "heat", "chaud": "heat", "froid": "cool", "clim": "cool", "auto": "auto", "automatique": "auto", "deshum": "dry",
+         "deshumidification": "dry", "sec": "dry", "ventilation": "fan_only", "ventil": "fan_only", "off": "off", "arret": "off"}
+STATE_FR = {"locked": "verrouillé", "unlocked": "déverrouillé", "jammed": "bloqué", "recording": "enregistre", "streaming": "en direct",
+            "on": "allumé", "off": "éteint", "open": "ouvert", "closed": "fermé", "opening": "en ouverture", "closing": "en fermeture",
+            "playing": "en lecture", "paused": "en pause", "idle": "inactif", "standby": "en veille", "docked": "à la base", "cleaning": "en nettoyage",
+            "returning": "retour à la base", "heat": "chauffage", "cool": "froid", "dry": "déshumidification", "fan_only": "ventilation", "auto": "auto",
+            "unavailable": "indisponible", "unknown": "inconnu"}
+ON_STATES = {"on", "open", "opening", "playing", "paused", "idle", "cleaning", "heat", "cool", "dry", "fan_only", "auto", "heat_cool"}
+SECURITY_VERBS = {
+    "alarm_arm": r"arme|armer|armes|active|activer|mets|met|mettre|enclenche|enclencher|lance|allume|on|passe|passer|remets|remettre|"
+                 r"absent|absence|nuit|partiel|partielle|vacances|total|totale|presence",
+    "alarm_disarm": r"desarme|desarmer|desactive|desactiver|coupe|couper|arrete|arreter|stop|off|eteins|eteindre|sors|sortir|enleve|retire",
+    "unlock": r"deverrouille|deverrouiller|ouvre|ouvrir|debloque|debloquer|deverrouilles",
+    "open": r"ouvre|ouvrir|ouvres|monte|lance|deverrouille|debloque|leve",
+}
+
+
+class Brain:
+    """Assemble le classifieur (fourni par l'appelant) et les règles."""
+
+    def __init__(self, classifier):
+        # classifier.classify(texte) -> [(intention, confiance), ...] : les trois meilleures, dans l'ordre
+        self.classifier = classifier
+
+    def classify(self, text):
+        return self.classifier.classify(text)
+
+    def process(self, text, reg, states, threshold=0.85, io=None):
+        top = self.classify(text)
+        intent, conf = top[0]
+        out = {"text": text, "intent": intent, "confidence": round(conf, 3), "alternatives": top[1:], "handled": False}
+        need = 0.6 if intent in SAFE else (max(threshold, 0.95) if intent in ALARM else threshold)
+        if intent == "unknown" or conf < need:
+            out["reason"] = "inconnu ou confiance faible"
+            return out
+        reply = None
+        try:
+            if intent == "help":
+                reply = R.HELP
+            elif intent == "time" and io:
+                reply = R.time_reply(text, io.now)
+            elif intent in ("query_temperature", "query_humidity"):
+                reply = R.climate_or_sensor(text, intent, reg, states)
+            elif intent == "query_sensor":
+                reply = R.query_sensor(text, reg, states)
+            elif intent == "query_security":
+                reply = R.query_security(text, reg, states)
+            elif intent == "summary":
+                reply = R.summary(reg, states)
+            elif intent == "query_weather" and io:
+                reply = R.query_weather(text, reg, states, io.forecast)
+            elif intent == "query_presence":
+                reply = R.query_presence(text, reg, states)
+            elif intent == "calendar_query" and io:
+                reply = R.calendar_reply(text, reg, states, io)
+            elif intent == "todo_list" and io:
+                e = R.todo_target(text, reg, states)
+                reply = R.todo_list_reply(e, io.todo_items) if e else "Aucune liste exposée à Assist."
+        except Exception as ex:  # noqa: BLE001 - une lecture qui échoue ne doit pas casser le service
+            out["reason"] = f"lecture impossible : {ex}"
+            return out
+        if reply is not None:
+            out.update(handled=True, reply=reply)
+            return out
+        if intent in READ_ONLY:
+            out["reason"] = "rien trouvé à lire"
+            return out
+        # sécurité : il faut un verbe d'action explicite et pas une question ; sinon on lit l'état
+        nt = norm(text)
+        asks = bool(re.search(r"\b(puis je|est ce que je (peux|dois)|faut il|dois je|devrais je|il faut que je)\b", nt))
+        if asks and intent not in ALARM and intent not in ("unlock", "open"):
+            out["reason"] = "question, pas une commande"
+            return out
+        if intent in ALARM or intent in ("unlock", "open"):
+            verbs = SECURITY_VERBS[intent]
+            question = "?" in text and not re.search(r"\b(peux tu|tu peux|pourrais tu|veux tu)\b", nt)
+            if question or not re.search(rf"\b({verbs})\b", nt) or re.search(r"\b(puis je|est ce que je peux|faut il)\b", nt):
+                if intent in ALARM or intent == "unlock":
+                    rep = R.query_security(text, reg, states)
+                    if rep:
+                        out.update(handled=True, intent="query_security", reply=rep)
+                        return out
+                    out["reason"] = "action de sécurité sans verbe clair"
+                    return out
+                if intent == "open":
+                    out["sec_check"] = True  # vérifié après résolution (portail, garage, serrure)
+        # actions hors résolveur classique
+        if intent in ALARM:
+            return R.alarm_plan(text, intent, reg, states, out)
+        if intent == "todo_add":
+            e = R.todo_target(text, reg, states)
+            item = R.todo_item_text(text)
+            if not e:
+                out.update(handled=True, reply="Aucune liste exposée à Assist.")
+                return out
+            if not item:
+                out["reason"] = "élément non compris"
+                return out
+            if not re.search(r"\b(liste|listes|course|courses|note|noter|ajoute|ajouter|rajoute|rajouter|achete|acheter)\b", norm(text)):
+                out["reason"] = "liste non précisée"
+                return out
+            out.update(handled=True, calls=[{"service": "todo.add_item", "entity_id": e["entity_id"], "data": {"item": item}}],
+                       confirm=f"{item} ajouté à {e['name']}")
+            return out
+        if intent == "todo_complete":
+            e = R.todo_target(text, reg, states)
+            item = R.todo_done_text(text)
+            if not e:
+                out.update(handled=True, reply="Aucune liste exposée à Assist.")
+                return out
+            if not item or not io:
+                out["reason"] = "élément non compris"
+                return out
+            found = R.todo_find(item, io.todo_items(e["entity_id"]))
+            if not found:
+                out.update(handled=True, reply=f"{item} : pas dans {e['name']}.")
+                return out
+            out.update(handled=True, calls=[{"service": "todo.update_item", "entity_id": e["entity_id"],
+                                             "data": {"item": found, "status": "completed"}}], confirm=f"{found} coché dans {e['name']}")
+            return out
+        if intent == "activate":
+            cands = [e for e in reg["all"] if e["domain"] in ("scene", "script") and e["exposed"]]
+            sel = R.match_named(text, cands, reg, states)
+            if len(sel) != 1:
+                out["reason"] = "scène ou script introuvable" if not sel else "plusieurs scènes possibles"
+                if len(sel) > 1:
+                    out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in sel[:5]) + " ?")
+                return out
+            e = sel[0]
+            out.update(handled=True, calls=[{"service": f"{e['domain']}.turn_on", "entity_id": e["entity_id"], "data": {}}],
+                       confirm=f"{e['name']} lancé")
+            return out
+        if intent in ("set_color", "set_fan_speed", "media_mute", "media_unmute"):
+            base = {"set_color": "turn_on", "set_fan_speed": "turn_on", "media_mute": "media_pause", "media_unmute": "media_pause"}[intent]
+            r = resolve(text, base, reg)
+            dom = {"set_color": "light", "set_fan_speed": "fan", "media_mute": "media_player", "media_unmute": "media_player"}[intent]
+            ents = [e for e in reg["entities"] if e["entity_id"] in r["entities"] and e["domain"] == dom]
+            if not ents:
+                out["reason"] = "aucun appareil trouvé"
+                return out
+            if len(ents) > 1 and not r["by_name"] and not (dom == "light" and (r["plural"] or r["areas"])):
+                out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in ents[:5]) + " ?")
+                return out
+            if intent == "set_color":
+                data = R.color_data(text)
+                if not data:
+                    out["reason"] = "couleur non comprise"
+                    return out
+                svc = "light.turn_on"
+            elif intent == "set_fan_speed":
+                pct = R.fan_pct(text)
+                if pct is None:
+                    out["reason"] = "vitesse non comprise"
+                    return out
+                data, svc = {"percentage": pct}, "fan.set_percentage"
+            else:
+                data, svc = {"is_volume_muted": intent == "media_mute"}, "media_player.volume_mute"
+            out.update(handled=True, entities=[e["entity_id"] for e in ents],
+                       calls=[{"service": svc, "entity_id": e["entity_id"], "data": data} for e in ents])
+            return out
+        r = resolve(text, intent, reg)
+        ents = [e for e in reg["entities"] if e["entity_id"] in r["entities"]]
+        out["entities"] = [e["entity_id"] for e in ents]
+
+        def label(e):
+            al = [a for a in e.get("aliases", []) if norm(a) != norm(e["name"])]
+            return f"{e['name']} ({al[0]})" if al else e["name"]
+
+        if not ents:
+            if r["areas"] and r["types"]:
+                area = next(a["name"] for a in reg["areas"] if a["id"] == r["areas"][0])
+                out.update(handled=True, reply=f"Aucun appareil de ce type dans {area}.")
+                return out
+            out["reason"] = "aucun appareil trouvé"
+            return out
+        if intent == "query_state":
+            if not r["by_name"] and not r["types"]:  # pièce seule, sans appareil ni type : trop vague, on ne devine pas
+                out["reason"] = "appareil non précisé"
+                return out
+            parts = []
+            for e in ents[:6]:
+                s = states.get(e["entity_id"], {})
+                st = s.get("state", "unknown")
+                txt = STATE_FR.get(st, st)
+                if e["domain"] == "cover" and s.get("attributes", {}).get("current_position") is not None and st == "open":
+                    txt += f" à {s['attributes']['current_position']} %"
+                if e["domain"] == "light" and st == "on" and s.get("attributes", {}).get("brightness"):
+                    txt += f" à {round(s['attributes']['brightness'] / 2.55)} %"
+                parts.append(f"{e['name']} : {txt}")
+            out.update(handled=True, reply=". ".join(parts))
+            return out
+        if intent in ("list_on", "list_off"):
+            want_on = intent == "list_on"
+            sel = [e for e in ents if (states.get(e["entity_id"], {}).get("state") in ON_STATES) == want_on
+                   and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
+            t = norm(text)
+            asks_list = any(w in t.split() for w in ("quel", "quels", "quelle", "quelles", "liste", "lesquels", "lesquelles", "donne", "combien"))
+            if want_on or asks_list:
+                kind = "allumé ou ouvert" if want_on else "éteint ou fermé"
+                reply = ", ".join(e["name"] for e in sel) if sel else f"Aucun appareil {kind}."
+                if asks_list and "combien" in t.split():
+                    reply = f"{len(sel)} : " + reply if sel else reply
+            else:  # « tout est éteint ? » : répondre par ce qui reste allumé
+                still = [e for e in ents if e not in sel and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
+                reply = "Oui, tout est éteint ou fermé." if not still else "Non, encore allumé ou ouvert : " + ", ".join(e["name"] for e in still)
+            out.update(handled=True, reply=reply)
+            return out
+        # actions
+        # plusieurs appareils : accepté si nommés un par un, ou au pluriel / par pièce pour lumières et volets ; sinon on demande
+        if len(ents) > 1 and not r["by_name"]:
+            group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents)
+            if not group_ok:
+                out.update(handled=True, ask=True, reply="Précise : " + ", ".join(label(e) for e in ents[:5]) + " ?")
+                return out
+        if intent == "vacuum_start" and re.search(r"\b(base|accueil|dock|station|recharge|recharger)\b", norm(text)):
+            intent = "vacuum_dock"
+        if intent == "set_brightness" and any(e["domain"] == "light" for e in ents):
+            ents = [e for e in ents if e["domain"] == "light"]  # luminosité : les lumières d'abord, pas les volets
+        calls = []
+        for e in ents:
+            svc = ACTION_SERVICE.get(intent, {}).get(e["domain"])
+            if not svc:
+                continue
+            data = {}
+            v = r["value"]
+            attrs = states.get(e["entity_id"], {}).get("attributes", {})
+            if intent in ("set_position", "set_brightness"):
+                nt = norm(text)
+                pct = v if v is not None else (50 if any(w in nt for w in ("moiti", "milieu", "mi hauteur", "mi course")) else (30 if "entrouv" in nt or "un peu" in nt else None))
+                if pct is None:
+                    pct = 100 if any(w in nt for w in ("fond", "max")) else (1 if "minimum" in nt else None)
+                if pct is None or pct > 100 or pct < 0:
+                    continue
+                if e["domain"] == "cover" and re.search(r"\b(luminosite|lux|lumiere|lumieres|lampe|lampes)\b", nt):
+                    continue
+                data = {"position": int(pct)} if e["domain"] == "cover" else {"brightness_pct": int(pct)}
+            elif intent in ("increase", "decrease") and e["domain"] == "light":
+                data = {"brightness_step_pct": 20 if intent == "increase" else -20}
+            elif intent in ("increase", "decrease") and e["domain"] == "climate":
+                t = attrs.get("temperature")
+                if t is None:
+                    continue
+                data = {"temperature": t + (1 if intent == "increase" else -1)}
+            elif intent == "set_temperature":
+                if v is None:
+                    continue
+                data = {"temperature": v}
+            elif e["domain"] in ("select", "input_select"):  # select_option ou set_mode sur un sélecteur
+                opt = R.pick_option(text, attrs.get("options") or [])
+                if not opt:
+                    continue
+                data = {"option": opt}
+            elif intent in ("set_mode", "select_option"):  # mode de clim
+                m = next((MODES[w] for w in norm(text).split() if w in MODES), None)
+                if not m:
+                    continue
+                data = {"hvac_mode": m}
+            elif e["domain"] == "climate" and intent in ("turn_on", "turn_off"):
+                sf = int(attrs.get("supported_features", 0) or 0)
+                need = 128 if intent == "turn_on" else 256
+                if not sf & need:
+                    if intent == "turn_off":
+                        svc, data = "climate.set_hvac_mode", {"hvac_mode": "off"}
+                    else:
+                        out.update(handled=True, ask=True, reply=f"Précise le mode pour {e['name']} : chauffage, froid, auto ?")
+                        return out
+            elif intent == "set_number":
+                if v is None or (attrs.get("min") is not None and v < attrs["min"]) or (attrs.get("max") is not None and v > attrs["max"]):
+                    continue
+                data = {"value": v}
+            elif intent == "set_volume":
+                if v is None:
+                    continue
+                data = {"volume_level": round(min(v, 100) / 100, 2)}
+            if e["domain"] == "lock" and svc == "lock.unlock":
+                if intent == "open" and int(attrs.get("supported_features", 0) or 0) & 1:
+                    svc = "lock.open"  # gâche
+                if attrs.get("code_format"):
+                    m = re.findall(r"(?<!\d)(\d{4,10})(?!\d)", text)
+                    if not m:
+                        out.update(handled=True, ask=True, reply=f"Code requis : déverrouille {e['name']} <code>")
+                        return out
+                    data = {"code": m[-1]}
+            calls.append({"service": svc, "entity_id": e["entity_id"], "data": data})
+        if not calls:
+            out["reason"] = "action impossible pour ces appareils"
+            return out
+
+        # sécurité : pilotable, mais seulement si le modèle est très sûr (même seuil que l'alarme)
+        def sensitive(c):
+            dc = states.get(c["entity_id"], {}).get("attributes", {}).get("device_class")
+            return (c["service"] in ("lock.unlock", "lock.open", "camera.turn_off", "siren.turn_on")
+                    or (c["service"] in ("cover.open_cover", "cover.set_cover_position") and dc in ("gate", "garage", "door")))
+
+        sec_check = out.pop("sec_check", False)
+        if any(sensitive(c) for c in calls) and sec_check:
+            out["reason"] = "action de sécurité sans verbe clair"
+            return out
+        if any(sensitive(c) for c in calls) and conf < max(threshold, 0.95):
+            out["reason"] = f"action de sécurité, pas assez sûr ({round(conf * 100)} %)"
+            return out
+        out.update(handled=True, calls=calls)
+        return out

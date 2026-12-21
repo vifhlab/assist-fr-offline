@@ -1,0 +1,71 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Assist FR hors ligne",
+        "description": "Le modèle est téléchargé une fois depuis Hugging Face, puis tout fonctionne sans Internet.",
+        "data": {
+          "model": "Modèle",
+          "threshold": "Confiance minimale pour agir"
+        },
+        "data_description": {
+          "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Déjà configuré. Une seule instance est possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "model": "Modèle",
+          "threshold": "Confiance minimale pour agir"
+        },
+        "data_description": {
+          "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95."
+        }
+      }
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "complet": "Complet (273 Mo, le plus fidèle)",
+        "petit": "Petit (216 Mo, plus rapide)",
+        "complet-fp16": "Complet en demi-précision fp16 (136 Mo, environ moitié moins de mémoire que Complet)",
+        "petit-fp16": "Petit en demi-précision fp16 (108 Mo, environ moitié moins de mémoire que Petit)",
+        "complet-int8": "Complet allégé en int8 (69 Mo, quatre fois moins de mémoire : Raspberry Pi et petites machines)",
+        "petit-int8": "Petit allégé en int8 (54 Mo, le plus léger en mémoire)"
+      }
+    }
+  },
+  "issues": {
+    "model_unavailable": {
+      "title": "Assist FR hors ligne : modèle indisponible",
+      "description": "Le modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nVérifie la connexion Internet puis recharge l'intégration. Sans Internet, copie les fichiers du modèle ({files}) dans le dossier `{folder}` puis recharge l'intégration."
+    }
+  },
+  "services": {
+    "process": {
+      "name": "Analyser une phrase",
+      "description": "Rend le plan pour une phrase : appels à faire, réponse à dire ou raison du refus. N'exécute rien, sauf si demandé.",
+      "fields": {
+        "text": {
+          "name": "Phrase",
+          "description": "La commande ou la question, en français."
+        },
+        "execute": {
+          "name": "Exécuter",
+          "description": "Exécuter aussi les appels du plan."
+        },
+        "threshold": {
+          "name": "Confiance minimale",
+          "description": "Remplace le seuil réglé dans l'intégration pour cet appel."
+        }
+      }
+    }
+  }
+}

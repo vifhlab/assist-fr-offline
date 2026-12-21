@@ -1,0 +1,75 @@
+"""Agent de conversation Assist : comprend la phrase, agit, répond en français."""
+from __future__ import annotations
+
+from typing import Literal
+
+from homeassistant.components import conversation
+from homeassistant.components.conversation import AssistantContent, ChatLog, ConversationInput, ConversationResult
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import intent
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import AssistFrConfigEntry, Runtime
+from .const import DOMAIN
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: AssistFrConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    async_add_entities([AssistFrConversationEntity(entry)])
+
+
+class AssistFrConversationEntity(conversation.ConversationEntity):
+    """Agent de conversation en français, sans Internet."""
+
+    _attr_has_entity_name = True
+    _attr_name = None
+    _attr_supported_features = conversation.ConversationEntityFeature.CONTROL
+
+    def __init__(self, entry: AssistFrConfigEntry) -> None:
+        self._runtime: Runtime = entry.runtime_data
+        self._attr_unique_id = entry.entry_id
+        self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}, "name": entry.title, "entry_type": "service"}
+
+    @property
+    def supported_languages(self) -> list[str] | Literal["*"]:
+        return ["fr"]
+
+    async def _async_handle_message(self, user_input: ConversationInput, chat_log: ChatLog) -> ConversationResult:
+        response = intent.IntentResponse(language=user_input.language)
+        ask = False
+        try:
+            plan = await self._runtime.async_plan(user_input.text)
+        except HomeAssistantError as err:
+            response.async_set_error(intent.IntentResponseErrorCode.UNKNOWN, str(err))
+            plan = None
+        if plan is None:
+            pass
+        elif plan.get("calls"):
+            failures = await self._runtime.async_execute(plan, user_input.context)
+            targets = [
+                intent.IntentResponseTarget(name=_name(self.hass, c["entity_id"]), type=intent.IntentResponseTargetType.ENTITY, id=c["entity_id"])
+                for c in plan["calls"]
+            ]
+            if failures:
+                response.async_set_error(intent.IntentResponseErrorCode.FAILED_TO_HANDLE, "Échec : " + " ; ".join(failures))
+            else:
+                response.async_set_results(success_results=targets)
+                names = list(dict.fromkeys(t.name for t in targets))
+                more = f" et {len(names) - 4} autres" if len(names) > 4 else ""
+                response.async_set_speech(plan.get("confirm") or "C'est fait : " + ", ".join(names[:4]) + more + ".")
+        elif plan.get("handled") and plan.get("reply"):
+            ask = bool(plan.get("ask"))
+            response.response_type = intent.IntentResponseType.QUERY_ANSWER
+            response.async_set_speech(plan["reply"])
+        else:
+            response.async_set_error(
+                intent.IntentResponseErrorCode.NO_INTENT_MATCH, f"Pas compris ({plan.get('reason', '?')}). Reformule, ou dis « aide »."
+            )
+        speech = response.speech.get("plain", {}).get("speech", "")
+        chat_log.async_add_assistant_content_without_tools(AssistantContent(agent_id=user_input.agent_id, content=speech))
+        return ConversationResult(response=response, conversation_id=chat_log.conversation_id, continue_conversation=ask)
+
+
+def _name(hass: HomeAssistant, entity_id: str) -> str:
+    state = hass.states.get(entity_id)
+    return state.name if state else entity_id
