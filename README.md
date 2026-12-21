@@ -146,9 +146,11 @@ Tout se passe sur la machine de Home Assistant. La seule connexion sortante est 
 ## Développement
 
 ```bash
-pip install -r requirements_test.txt
+pip install -r requirements_test.txt -c https://raw.githubusercontent.com/home-assistant/core/2026.10.4/homeassistant/package_constraints.txt
 pytest -q
 ```
+
+Le fichier de contraintes est celui de la version de Home Assistant installée par le greffon de test.
 
 Le dossier `core/` (résolution des appareils, lectures, plan) ne dépend pas de Home Assistant. `engine.py` fait le calcul du réseau en numpy ; `tests/test_engine.py` le compare à des sorties PyTorch enregistrées (variable `ASSIST_FR_REF_MODEL` : dossier d'un modèle accompagné de `reference.json`). `engine_int8.py` lit le fichier ONNX int8 sans le paquet `onnx` et fait le calcul quantifié ; `engine_fp16.py` lit le fichier ONNX fp16 et réutilise le calcul de `engine.py`. `tests/test_engine_int8.py` et `tests/test_engine_fp16.py` les comparent aux sorties d'ONNX Runtime sur de minuscules modèles aléatoires (`tests/fixtures/mini_int8/` et `mini_fp16/`, fabriqués par leur `fabrique.py`).
 
