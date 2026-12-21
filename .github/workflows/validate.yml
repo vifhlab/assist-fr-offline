@@ -32,6 +32,8 @@ jobs:
 
   hacs:
     name: HACS (règles du catalogue)
+    # L'action HACS ne sait lire que les dépôts publics : elle est sautée tant que le dépôt est privé.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
