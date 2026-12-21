@@ -9,10 +9,15 @@ updates:
       actions:
         patterns: ["*"]
 
+  # Seuls les outils épinglés sont suivis. Les autres lignes de requirements_test.txt reprennent les
+  # versions minimales du manifest de l'intégration et ne doivent pas être relevées d'office.
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
+    allow:
+      - dependency-name: pytest-homeassistant
+      - dependency-name: ruff
     groups:
       outils-de-test:
         patterns: ["*"]
