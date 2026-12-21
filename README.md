@@ -4,6 +4,8 @@
 [![Validation](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
+> **In English:** a Home Assistant custom integration that understands written commands in **French** and controls your home fully offline, without a large language model. A small intent classifier, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
+
 Une intégration Home Assistant qui comprend des commandes écrites en français et pilote la maison **sans Internet et sans grand modèle de langage**. Elle s'appuie sur un petit classifieur d'intentions, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), qui tourne sur le processeur de la machine en une fraction de seconde.
 
 Elle ajoute deux choses à Home Assistant :
