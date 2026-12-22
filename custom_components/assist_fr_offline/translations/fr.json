@@ -9,7 +9,7 @@
           "threshold": "Confiance minimale pour agir"
         },
         "data_description": {
-          "model": "Mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
+          "model": "Modèles en version {version}. Entre parenthèses, la mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95."
         }
       }
@@ -26,7 +26,7 @@
           "threshold": "Confiance minimale pour agir"
         },
         "data_description": {
-          "model": "Mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
+          "model": "Modèles en version {version}. Entre parenthèses, la mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95."
         }
       }

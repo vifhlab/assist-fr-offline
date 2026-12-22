@@ -7,6 +7,8 @@ from homeassistant.components.homeassistant.exposed_entities import async_expose
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.setup import async_setup_component
 
+from custom_components.assist_fr_offline.const import MODELS
+
 DOMAIN = "assist_fr_offline"
 AGENT = "conversation.assist_fr_hors_ligne"
 
@@ -94,6 +96,17 @@ async def test_config_flow(hass: HomeAssistant, fake_model) -> None:
     assert await async_setup_component(hass, "homeassistant", {})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "form"
+    assert result["description_placeholders"] == {"version": "1.0"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"model": "petit", "threshold": 0.9})
     assert result["type"] == "create_entry"
     assert result["options"] == {"model": "petit", "threshold": 0.9}
+
+
+async def test_options_show_model_version(hass: HomeAssistant, monkeypatch) -> None:
+    """Si les modèles n'ont plus tous la même version, elles sont toutes citées sous le menu."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    entry = MockConfigEntry(domain=DOMAIN, options={"model": "complet", "threshold": 0.85})
+    entry.add_to_hass(hass)
+    monkeypatch.setitem(MODELS["petit"], "version", "1.1")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["description_placeholders"] == {"version": "1.0, 1.1"}

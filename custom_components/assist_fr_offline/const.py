@@ -17,8 +17,9 @@ HF_URL = "https://huggingface.co/{repo}/resolve/{revision}/{file}"
 # Chaque fichier est vérifié par son empreinte SHA-256 après téléchargement et à chaque démarrage.
 # La révision est un commit précis du dépôt : une mise à jour du dépôt ne casse pas les versions déjà installées.
 #
-# « name » et « version » sont affichés sur la carte « Informations sur le service ». « version » est le numéro publié
-# sur Hugging Face (étiquette v1.0) : à changer avec la révision.
+# « name » et « version » sont affichés sur la carte « Informations sur le service » ; « version » l'est aussi
+# sous le menu de choix. « version » est le numéro publié sur Hugging Face (étiquette v1.0) : à changer avec
+# la révision.
 #
 # « previous » (facultatif) : la version et les fichiers (« version », « files ») des modèles livrés par les versions
 # précédentes de l'intégration, du plus récent au plus ancien. Pendant une mise à jour, un modèle de cette liste reste

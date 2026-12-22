@@ -11,6 +11,7 @@ Version d'essai : la version stable reste la 0.4.3.
 ### Ajouté
 
 - La carte « Informations sur le service » montre le modèle qui répond en ce moment et sa version, par exemple « Complet fp32, modèle v1.0 ».
+- La version des modèles est indiquée sous le menu de choix, à l'installation et dans les options.
 
 ## [0.4.3] - 2026-12-22
 

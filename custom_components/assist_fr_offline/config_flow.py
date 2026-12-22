@@ -12,6 +12,11 @@ from homeassistant.helpers import selector
 from .const import CONF_MODEL, CONF_THRESHOLD, DEFAULT_MODEL, DEFAULT_THRESHOLD, DOMAIN, MODELS
 
 
+def _placeholders() -> dict[str, str]:
+    """Version des modèles proposés, écrite sous le menu. S'il y en a plusieurs, elles sont toutes citées."""
+    return {"version": ", ".join(sorted({spec["version"] for spec in MODELS.values()}))}
+
+
 def _schema(model: str, threshold: float) -> vol.Schema:
     return vol.Schema(
         {
@@ -31,7 +36,9 @@ class AssistFrConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(title="Assist FR hors ligne", data={}, options=user_input)
-        return self.async_show_form(step_id="user", data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD))
+        return self.async_show_form(
+            step_id="user", data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD), description_placeholders=_placeholders()
+        )
 
     @staticmethod
     @callback
@@ -45,5 +52,7 @@ class AssistFrOptionsFlow(OptionsFlow):
             return self.async_create_entry(data=user_input)
         o = self.config_entry.options
         return self.async_show_form(
-            step_id="init", data_schema=_schema(o.get(CONF_MODEL, DEFAULT_MODEL), o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD))
+            step_id="init",
+            data_schema=_schema(o.get(CONF_MODEL, DEFAULT_MODEL), o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)),
+            description_placeholders=_placeholders(),
         )

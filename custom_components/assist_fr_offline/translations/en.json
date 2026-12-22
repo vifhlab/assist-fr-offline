@@ -9,7 +9,7 @@
           "threshold": "Minimum confidence to act"
         },
         "data_description": {
-          "model": "Memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
+          "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
         }
       }
@@ -26,7 +26,7 @@
           "threshold": "Minimum confidence to act"
         },
         "data_description": {
-          "model": "Memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
+          "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
         }
       }
