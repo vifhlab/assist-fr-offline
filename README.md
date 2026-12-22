@@ -20,12 +20,13 @@ L'intégration lit une phrase, reconnaît la demande, trouve les appareils conce
 
 **[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : elle montre ce que le modèle comprend, sans rien piloter et sans envoyer les phrases.
 
-Elle ajoute deux choses à Home Assistant :
+Elle ajoute trois choses à Home Assistant :
 
 - un **agent de conversation** (« Assist FR hors ligne »), à choisir dans un assistant vocal ou textuel d'Assist ;
-- une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation.
+- une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
+- une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.4.4. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.0-beta.1. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -80,6 +81,13 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
+
+Deux autres réglages se trouvent ensuite dans les options de l'intégration :
+
+| Option | Valeur par défaut | Rôle |
+| --- | --- | --- |
+| Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
+| Garder un journal des phrases ratées | Désactivé | Note sur la machine les phrases non comprises (voir [Vie privée](#vie-privée)) |
 
 Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne » comme agent de conversation d'un assistant.
 
@@ -144,9 +152,14 @@ La réponse :
 | `calls` | Les appels à faire : `service`, `entity_id`, `data` |
 | `confirm` | La phrase de confirmation à dire après une action |
 | `reply` | La réponse à une question |
-| `ask` | Une demande de précision (« Précise : … ») |
+| `ask` | `true` si `reply` est une question à la personne (« Précise : … ») |
+| `unknown` | Les mots qui désignent un appareil ou un lieu introuvable. Dans ce cas, `calls` est absent |
+| `suggestion` | Avec `unknown`, s'il n'y a qu'un appareil possible : les appels à faire si la personne dit oui |
+| `confirm_question` | Pour une action sensible : la question à poser avant d'exécuter `calls` |
 | `reason` | Pourquoi rien n'est fait, quand `handled` est `false` |
 | `executed`, `failures` | Avec `execute: true` : ce qui a été exécuté et les échecs éventuels |
+
+Cette action n'attend pas de réponse : avec `execute: true`, une action sensible est exécutée sans confirmation. Pour en demander une, l'appeler sans `execute` et poser soi-même `confirm_question`.
 
 Exemple d'automatisation qui essaie cette intégration puis passe la main à l'agent d'origine de Home Assistant quand elle ne comprend pas :
 
@@ -172,16 +185,31 @@ Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont da
 
 - sous le seuil de confiance (0,85 par défaut), aucune action n'est exécutée ; les questions, qui ne changent rien dans la maison, sont acceptées à partir de 0,6 ;
 - les actions sensibles (alarme, serrures, portail, garage) exigent une confiance d'au moins 0,95 **et** un verbe explicite dans la phrase ;
+- avant une action sensible (alarme, déverrouillage, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène), l'agent demande confirmation. Un « oui » dans la minute exécute l'action, une fois ; « non » ou toute autre phrase l'annule ;
+- un mot qui désigne un appareil ou un lieu introuvable donne une question au lieu d'une action ;
 - une question n'exécute jamais rien ;
 - seules les entités exposées à Assist sont concernées.
 
 Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
 
-Autre limite connue : les mots que l'intégration ne reconnaît pas sont ignorés. S'il n'y a qu'une seule lampe exposée, « allume la lampe du bureau » allume cette lampe, même si elle n'est pas au bureau.
+La confirmation ne vaut que pour l'agent de conversation. Une automatisation qui l'appelle en une seule fois (`conversation.process`) ne peut pas répondre « oui » : il faut alors désactiver l'option, ou garder le même `conversation_id` pour envoyer la réponse. L'action `assist_fr_offline.process` n'est pas concernée.
+
+Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allume la lampe du bureau » donne « Je n'ai pas trouvé « bureau ». Tu veux dire Lampe du salon ? ». Cette vérification se fonde sur la place des mots dans la phrase : elle peut poser une question de trop, ou laisser passer un mot inconnu placé ailleurs. Donner les bons noms, pièces et alias dans Home Assistant évite l'essentiel.
 
 ## Vie privée
 
-Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée ni enregistrée ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
+Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. Aucune n'est enregistrée non plus, sauf si le journal des phrases ratées est activé ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
+
+Le journal des phrases ratées, désactivé par défaut, aide à savoir ce qui n'a pas été compris. Il garde les 500 dernières phrases refusées, avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes. Pour le lire, puis l'effacer :
+
+```yaml
+action: assist_fr_offline.missed_phrases
+data:
+  clear: true  # facultatif : efface le journal après l'avoir rendu
+response_variable: journal
+```
+
+Désactiver l'option arrête l'enregistrement sans effacer ce qui est déjà noté. Supprimer l'intégration efface le journal.
 
 ## Développement
 

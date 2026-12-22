@@ -23,11 +23,15 @@
       "init": {
         "data": {
           "model": "Model",
-          "threshold": "Minimum confidence to act"
+          "threshold": "Minimum confidence to act",
+          "confirm_sensitive": "Ask for confirmation before a sensitive action",
+          "log_missed": "Keep a log of missed phrases"
         },
         "data_description": {
           "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
-          "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
+          "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95.",
+          "confirm_sensitive": "Alarm, locks, opening a gate or garage door, turning off a camera, siren: the agent asks and waits for “oui”. The assist_fr_offline.process action is not affected.",
+          "log_missed": "Stores the phrases that were not understood on this machine (500 at most, codes masked). They are never sent anywhere, but they are part of Home Assistant backups. To read or clear them, use the assist_fr_offline.missed_phrases action."
         }
       }
     }
@@ -70,6 +74,16 @@
         "threshold": {
           "name": "Minimum confidence",
           "description": "Overrides the integration's threshold for this call."
+        }
+      }
+    },
+    "missed_phrases": {
+      "name": "Read missed phrases",
+      "description": "Returns the local log of phrases that were not understood, if it is enabled in the integration options.",
+      "fields": {
+        "clear": {
+          "name": "Clear",
+          "description": "Clear the log after returning it."
         }
       }
     }

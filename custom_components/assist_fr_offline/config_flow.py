@@ -9,7 +9,18 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_MODEL, CONF_THRESHOLD, DEFAULT_MODEL, DEFAULT_THRESHOLD, DOMAIN, MODELS
+from .const import (
+    CONF_CONFIRM,
+    CONF_LOG_MISSED,
+    CONF_MODEL,
+    CONF_THRESHOLD,
+    DEFAULT_CONFIRM,
+    DEFAULT_LOG_MISSED,
+    DEFAULT_MODEL,
+    DEFAULT_THRESHOLD,
+    DOMAIN,
+    MODELS,
+)
 
 
 def _placeholders() -> dict[str, str]:
@@ -53,6 +64,11 @@ class AssistFrOptionsFlow(OptionsFlow):
         o = self.config_entry.options
         return self.async_show_form(
             step_id="init",
-            data_schema=_schema(o.get(CONF_MODEL, DEFAULT_MODEL), o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)),
+            data_schema=_schema(o.get(CONF_MODEL, DEFAULT_MODEL), o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)).extend(
+                {
+                    vol.Required(CONF_CONFIRM, default=o.get(CONF_CONFIRM, DEFAULT_CONFIRM)): selector.BooleanSelector(),
+                    vol.Required(CONF_LOG_MISSED, default=o.get(CONF_LOG_MISSED, DEFAULT_LOG_MISSED)): selector.BooleanSelector(),
+                }
+            ),
             description_placeholders=_placeholders(),
         )

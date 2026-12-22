@@ -6,8 +6,14 @@ MANUFACTURER = "vifhlab"
 
 CONF_MODEL = "model"
 CONF_THRESHOLD = "threshold"
+CONF_CONFIRM = "confirm_sensitive"
+CONF_LOG_MISSED = "log_missed"
 DEFAULT_MODEL = "complet"
 DEFAULT_THRESHOLD = 0.85
+DEFAULT_CONFIRM = True
+DEFAULT_LOG_MISSED = False
+CONFIRM_DELAY = 60  # secondes pour répondre « oui » à une demande de confirmation
+MAX_MISSED = 500  # phrases gardées dans le journal des phrases ratées
 MAX_TOKENS = 64
 RETRY_DELAY = 3600  # secondes avant un nouvel essai, après un téléchargement raté
 
@@ -103,6 +109,8 @@ DOMAINS = {
 }
 
 SERVICE_PROCESS = "process"
+SERVICE_MISSED = "missed_phrases"
+ATTR_CLEAR = "clear"
 ATTR_TEXT = "text"
 ATTR_EXECUTE = "execute"
 ATTR_THRESHOLD = "threshold"

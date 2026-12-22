@@ -53,7 +53,8 @@ async def test_agent_ignores_unexposed_entities(hass: HomeAssistant, setup) -> N
     # L'entité non exposée n'est ni pilotée ni citée ; l'agent demande de préciser parmi les lampes exposées.
     assert calls == []
     speech = response.speech["plain"]["speech"]
-    assert "bureau" not in speech.lower()
+    assert "Lampe du bureau" not in speech
+    assert "pas trouvé « bureau »" in speech
     assert "Lampe du salon" in speech and "Lampe de la cuisine" in speech
 
 
@@ -71,8 +72,9 @@ async def test_security_action_needs_high_confidence(hass: HomeAssistant, setup)
     assert calls == []
     assert response.response_type.value == "error"
     setup.table = {"ouvre le portail": ("open", 0.97)}
-    await _say(hass, "ouvre le portail")
-    assert [c.data["entity_id"] for c in calls] == ["cover.portail"]
+    response = await _say(hass, "ouvre le portail")
+    assert calls == []
+    assert response.speech["plain"]["speech"] == "Ouvrir Portail : tu confirmes ?"
 
 
 async def test_unknown_sentence(hass: HomeAssistant, setup) -> None:

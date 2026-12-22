@@ -7,7 +7,8 @@ pour les lectures (heure, météo, listes, agendas), et rend un plan que l'appel
 import re
 
 from . import readers as R
-from .resolver import norm, resolve
+from .resolver import MODES, STOP, TYPE_OF, norm, resolve, tok_match, tokens
+from .unknown import as_written, unknown_words
 
 ACTION_SERVICE = {
     "turn_on": {"light": "light.turn_on", "switch": "switch.turn_on", "fan": "fan.turn_on", "media_player": "media_player.turn_on", "climate": "climate.turn_on"},
@@ -41,8 +42,6 @@ SAFE = {"query_state", "list_on", "list_off", "query_temperature", "query_humidi
         "summary", "query_weather", "todo_list", "query_presence", "calendar_query"}
 READ_ONLY = ("help", "time", "query_temperature", "query_humidity", "query_sensor", "query_security", "summary",
              "query_weather", "query_presence", "todo_list", "calendar_query")
-MODES = {"chauffage": "heat", "chaud": "heat", "froid": "cool", "clim": "cool", "auto": "auto", "automatique": "auto", "deshum": "dry",
-         "deshumidification": "dry", "sec": "dry", "ventilation": "fan_only", "ventil": "fan_only", "off": "off", "arret": "off"}
 STATE_FR = {"locked": "verrouillé", "unlocked": "déverrouillé", "jammed": "bloqué", "recording": "enregistre", "streaming": "en direct",
             "on": "allumé", "off": "éteint", "open": "ouvert", "closed": "fermé", "opening": "en ouverture", "closing": "en fermeture",
             "playing": "en lecture", "paused": "en pause", "idle": "inactif", "standby": "en veille", "docked": "à la base", "cleaning": "en nettoyage",
@@ -56,6 +55,86 @@ SECURITY_VERBS = {
     "unlock": r"deverrouille|deverrouiller|ouvre|ouvrir|debloque|debloquer|deverrouilles",
     "open": r"ouvre|ouvrir|ouvres|monte|lance|deverrouille|debloque|leve",
 }
+
+
+NO_PLACE = {"vacuum_start", "vacuum_dock", "mower_start", "mower_dock"}  # la pièce citée = où nettoyer ou tondre
+
+SENSITIVE_VERB = {
+    "lock.unlock": "Déverrouiller", "lock.open": "Ouvrir", "cover.open_cover": "Ouvrir", "cover.set_cover_position": "Ouvrir",
+    "camera.turn_off": "Éteindre", "siren.turn_on": "Déclencher", "alarm_control_panel.alarm_disarm": "Désarmer",
+}
+
+
+def is_sensitive(call, states):
+    """Action à ne pas faire par erreur : ouvrir un accès, toucher à l'alarme, couper une caméra, lancer une sirène."""
+    if call["service"].startswith("alarm_control_panel."):
+        return True
+    if call["service"] in ("lock.unlock", "lock.open", "camera.turn_off", "siren.turn_on"):
+        return True
+    device_class = states.get(call["entity_id"], {}).get("attributes", {}).get("device_class")
+    return call["service"] in ("cover.open_cover", "cover.set_cover_position") and device_class in ("gate", "garage", "door")
+
+
+def confirm_question(calls, reg, states):
+    """Question à poser avant une action sensible, ou None. Elle nomme l'action et l'appareil."""
+    names = {e["entity_id"]: e["name"] for e in reg["all"]}
+    by_verb = {}
+    for c in calls:
+        if not is_sensitive(c, states):
+            continue
+        name = names.get(c["entity_id"], c["entity_id"])
+        verb = SENSITIVE_VERB.get(c["service"], "Armer")
+        if verb == "Armer":
+            name += f" ({next((m[3] for m in R.ARM_MODES if c['service'].endswith(m[1])), '?')})"
+        elif c["service"] == "cover.set_cover_position":
+            name += f" à {c['data']['position']} %"
+        by_verb.setdefault(verb, []).append(name)
+    if not by_verb:
+        return None
+    others = len(calls) - sum(len(n) for n in by_verb.values())
+    more = f", avec {others} autre{'s' if others > 1 else ''} appareil{'s' if others > 1 else ''}" if others else ""
+    return " et ".join(f"{v} {', '.join(n)}" for v, n in by_verb.items()) + more + " : tu confirmes ?"
+
+
+def missing_words(text, intent, r, ents, reg, states):
+    """Mots de la commande qui désignent un appareil ou un lieu introuvable, écrits comme dans la phrase."""
+    if intent in NO_PLACE or not ents:
+        return []
+    areas = [a for a in reg["areas"] if a["id"] in r["areas"]]
+    if r["by_name"]:
+        # reconnu par un mot qui lui est propre (« lampe Pistache ») : c'est bien lui, le reste de la phrase importe peu
+        toks = tokens(text)
+
+        def distinct(e):
+            own = {t for n in [e["name"], *e.get("aliases", [])] for t in tokens(n) if t not in STOP and t not in TYPE_OF}
+            return any(tok_match(o, t) for o in own for t in toks)
+
+        if all(distinct(e) for e in ents):
+            return []
+    extra = {t for e in ents for o in states.get(e["entity_id"], {}).get("attributes", {}).get("options") or [] for t in tokens(str(o))}
+    if intent == "set_color":
+        extra |= set(R.COLORS) | set(R.WHITE_K)
+    return [as_written(w, text) for w in unknown_words(text, ents, areas, extra)]
+
+
+def not_found(words):
+    return "Je n'ai pas trouvé " + ", ".join(f"« {w} »" for w in words[:3]) + "."
+
+
+def finish(out, calls, ents, missing, reg, states):
+    """Termine le plan : appels à faire, ou question si un mot de la phrase est resté sans réponse."""
+    question = confirm_question(calls, reg, states)
+    if missing:
+        names = ", ".join(e["name"] for e in ents[:5])
+        ask = question or (f"Tu veux dire {names} ?" if len(ents) == 1 else f"Précise : {names} ?")
+        out.update(handled=True, ask=True, unknown=missing, reply=f"{not_found(missing)} {ask}")
+        if len(ents) == 1:
+            out["suggestion"] = calls  # à exécuter si la personne répond « oui »
+        return out
+    out.update(handled=True, calls=calls)
+    if question:
+        out["confirm_question"] = question
+    return out
 
 
 class Brain:
@@ -129,7 +208,10 @@ class Brain:
                     out["sec_check"] = True  # vérifié après résolution (portail, garage, serrure)
         # actions hors résolveur classique
         if intent in ALARM:
-            return R.alarm_plan(text, intent, reg, states, out)
+            out = R.alarm_plan(text, intent, reg, states, out)
+            if out.get("calls"):
+                out["confirm_question"] = confirm_question(out["calls"], reg, states)
+            return out
         if intent == "todo_add":
             e = R.todo_target(text, reg, states)
             item = R.todo_item_text(text)
@@ -181,6 +263,9 @@ class Brain:
             if not ents:
                 out["reason"] = "aucun appareil trouvé"
                 return out
+            missing = missing_words(text, intent, r, ents, reg, states)
+            if len(ents) > 1 and missing:
+                return finish(out, [], ents, missing, reg, states)
             if len(ents) > 1 and not r["by_name"] and not (dom == "light" and (r["plural"] or r["areas"])):
                 out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in ents[:5]) + " ?")
                 return out
@@ -198,9 +283,9 @@ class Brain:
                 data, svc = {"percentage": pct}, "fan.set_percentage"
             else:
                 data, svc = {"is_volume_muted": intent == "media_mute"}, "media_player.volume_mute"
-            out.update(handled=True, entities=[e["entity_id"] for e in ents],
-                       calls=[{"service": svc, "entity_id": e["entity_id"], "data": data} for e in ents])
-            return out
+            out["entities"] = [e["entity_id"] for e in ents]
+            calls = [{"service": svc, "entity_id": e["entity_id"], "data": data} for e in ents]
+            return finish(out, calls, ents, missing, reg, states)
         r = resolve(text, intent, reg)
         ents = [e for e in reg["entities"] if e["entity_id"] in r["entities"]]
         out["entities"] = [e["entity_id"] for e in ents]
@@ -249,6 +334,9 @@ class Brain:
             out.update(handled=True, reply=reply)
             return out
         # actions
+        missing = missing_words(text, intent, r, ents, reg, states)
+        if missing and len(ents) > 1:
+            return finish(out, [], ents, missing, reg, states)
         # plusieurs appareils : accepté si nommés un par un, ou au pluriel / par pièce pour lumières et volets ; sinon on demande
         if len(ents) > 1 and not r["by_name"]:
             group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents)
@@ -305,6 +393,9 @@ class Brain:
                     if intent == "turn_off":
                         svc, data = "climate.set_hvac_mode", {"hvac_mode": "off"}
                     else:
+                        if missing:
+                            out.update(handled=True, ask=True, unknown=missing, reply=f"{not_found(missing)} Précise : {e['name']} ?")
+                            return out
                         out.update(handled=True, ask=True, reply=f"Précise le mode pour {e['name']} : chauffage, froid, auto ?")
                         return out
             elif intent == "set_number":
@@ -321,6 +412,9 @@ class Brain:
                 if attrs.get("code_format"):
                     m = re.findall(r"(?<!\d)(\d{4,10})(?!\d)", text)
                     if not m:
+                        if missing:
+                            out.update(handled=True, ask=True, unknown=missing, reply=f"{not_found(missing)} Précise : {e['name']} ?")
+                            return out
                         out.update(handled=True, ask=True, reply=f"Code requis : déverrouille {e['name']} <code>")
                         return out
                     data = {"code": m[-1]}
@@ -330,17 +424,12 @@ class Brain:
             return out
 
         # sécurité : pilotable, mais seulement si le modèle est très sûr (même seuil que l'alarme)
-        def sensitive(c):
-            dc = states.get(c["entity_id"], {}).get("attributes", {}).get("device_class")
-            return (c["service"] in ("lock.unlock", "lock.open", "camera.turn_off", "siren.turn_on")
-                    or (c["service"] in ("cover.open_cover", "cover.set_cover_position") and dc in ("gate", "garage", "door")))
-
+        sensitive = any(is_sensitive(c, states) for c in calls)
         sec_check = out.pop("sec_check", False)
-        if any(sensitive(c) for c in calls) and sec_check:
+        if sensitive and sec_check:
             out["reason"] = "action de sécurité sans verbe clair"
             return out
-        if any(sensitive(c) for c in calls) and conf < max(threshold, 0.95):
+        if sensitive and conf < max(threshold, 0.95):
             out["reason"] = f"action de sécurité, pas assez sûr ({round(conf * 100)} %)"
             return out
-        out.update(handled=True, calls=calls)
-        return out
+        return finish(out, calls, ents, missing, reg, states)

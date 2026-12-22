@@ -56,6 +56,10 @@ NEEDS_TARGET = {"lock", "unlock", "valve_open", "valve_close", "mower_start", "m
 SYN = [{"tele", "tv", "television"}, {"clim", "climatisation", "climatiseur"}, {"aspirateur", "aspi", "robot"}, {"enceinte", "enceintes"},
        {"store", "stores"}, {"volet", "volets"}, {"prise", "prises"}, {"lampe", "lampes"}, {"radiateur", "radiateurs"}, {"chauffage"}]
 
+# Modes de climatisation, tels qu'on les dit
+MODES = {"chauffage": "heat", "chaud": "heat", "froid": "cool", "clim": "cool", "auto": "auto", "automatique": "auto", "deshum": "dry",
+         "deshumidification": "dry", "sec": "dry", "ventilation": "fan_only", "ventil": "fan_only", "off": "off", "arret": "off"}
+
 
 def tokens(s):
     return [t for t in norm(s).split() if t]

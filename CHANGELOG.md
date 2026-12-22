@@ -4,6 +4,19 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.0-beta.1] - 2026-12-22
+
+### Changement de comportement
+
+- L'agent de conversation demande confirmation avant une action sensible : alarme, déverrouillage, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène. Une automatisation qui appelle l'agent en une seule fois doit désactiver cette option. L'action `assist_fr_offline.process` n'est pas concernée.
+- Un mot qui désigne un appareil ou un lieu introuvable donne une question au lieu d'une action, dans l'agent comme dans l'action `process`. Avant, « allume la lampe du bureau » allumait la seule lampe exposée, même ailleurs, et « allume toutes les lampes du bureau » les allumait toutes si aucune pièce « bureau » n'existait.
+
+### Ajouté
+
+- Options « Demander confirmation avant une action sensible » (activée) et « Garder un journal des phrases ratées » (désactivée).
+- Action `assist_fr_offline.missed_phrases`, pour lire et effacer ce journal local.
+- Dans la réponse de `process` : `unknown`, `suggestion` et `confirm_question`.
+
 ## [0.4.4] - 2026-12-22
 
 Essayée d'abord sous le numéro 0.4.4-beta.1, au contenu identique.
@@ -50,7 +63,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.1...HEAD
+[0.5.0-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0-beta.1
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.1...0.4.2

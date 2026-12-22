@@ -20,11 +20,16 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .const import (
+    ATTR_CLEAR,
     ATTR_EXECUTE,
     ATTR_TEXT,
     ATTR_THRESHOLD,
+    CONF_CONFIRM,
+    CONF_LOG_MISSED,
     CONF_MODEL,
     CONF_THRESHOLD,
+    DEFAULT_CONFIRM,
+    DEFAULT_LOG_MISSED,
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
     DOMAIN,
@@ -32,10 +37,12 @@ from .const import (
     MAX_TOKENS,
     MODELS,
     RETRY_DELAY,
+    SERVICE_MISSED,
     SERVICE_PROCESS,
 )
 from .core.brain import Brain
 from .download import DownloadError, ModelError, async_ensure_model, model_dir, remove_other_models
+from .missed import MissedLog
 from .snapshot import HassIO, build_snapshot
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +61,8 @@ PROCESS_SCHEMA = vol.Schema(
     }
 )
 
+MISSED_SCHEMA = vol.Schema({vol.Optional(ATTR_CLEAR, default=False): cv.boolean})
+
 
 @dataclass
 class Runtime:
@@ -70,13 +79,23 @@ class Runtime:
     loading: asyncio.Task[None] | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     io: HassIO = field(init=False)
+    missed: MissedLog = field(init=False)
 
     def __post_init__(self) -> None:
         self.io = HassIO(self.hass)
+        self.missed = MissedLog(self.hass)
 
     @property
     def threshold(self) -> float:
         return float(self.entry.options.get(CONF_THRESHOLD, DEFAULT_THRESHOLD))
+
+    @property
+    def confirm_sensitive(self) -> bool:
+        return bool(self.entry.options.get(CONF_CONFIRM, DEFAULT_CONFIRM))
+
+    @property
+    def log_missed(self) -> bool:
+        return bool(self.entry.options.get(CONF_LOG_MISSED, DEFAULT_LOG_MISSED))
 
     @property
     def model(self) -> str:
@@ -191,7 +210,16 @@ class Runtime:
         )
         plan["alternatives"] = [list(a) for a in plan.get("alternatives", [])]
         _LOGGER.debug("Plan : %s", {k: v for k, v in plan.items() if k != "text"})
+        if not plan["handled"]:
+            await self.async_log_missed(plan, plan.get("reason", "?"))
+        elif plan.get("unknown"):
+            await self.async_log_missed(plan, "mot inconnu : " + ", ".join(plan["unknown"]))
         return plan
+
+    async def async_log_missed(self, plan: dict[str, Any], reason: str) -> None:
+        """Note une phrase ratée, seulement si l'option est activée."""
+        if self.log_missed:
+            await self.missed.async_add(plan, reason)
 
     async def async_execute(self, plan: dict[str, Any], context=None) -> list[str]:
         """Exécute les appels d'un plan. Rend la liste des échecs (vide si tout s'est bien passé)."""
@@ -226,6 +254,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             plan["executed"] = True
         return plan
 
+    async def missed_phrases(call: ServiceCall) -> ServiceResponse:
+        runtime = _runtime(hass)
+        phrases = await runtime.missed.async_list()
+        if call.data[ATTR_CLEAR]:
+            await runtime.missed.async_clear()
+        return {"enabled": runtime.log_missed, "count": len(phrases), "phrases": phrases}
+
+    hass.services.async_register(DOMAIN, SERVICE_MISSED, missed_phrases, schema=MISSED_SCHEMA, supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, SERVICE_PROCESS, process, schema=PROCESS_SCHEMA, supports_response=SupportsResponse.ONLY)
     return True
 
@@ -246,7 +282,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> 
 async def _async_options_updated(hass: HomeAssistant, entry: AssistFrConfigEntry) -> None:
     """Applique les options sans recharger l'intégration : le modèle en service répond jusqu'à l'arrivée du nouveau.
 
-    Le seuil de confiance est relu à chaque phrase, il n'y a rien à faire pour lui.
+    Les autres réglages sont relus à chaque phrase, il n'y a rien à faire pour eux.
     """
     runtime = entry.runtime_data
     if runtime.model != runtime.requested:
@@ -255,3 +291,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: AssistFrConfigEntry
 
 async def async_unload_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> None:
+    """Efface le journal des phrases ratées avec l'intégration."""
+    await MissedLog(hass).async_clear()
