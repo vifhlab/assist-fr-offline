@@ -47,11 +47,11 @@
   "issues": {
     "model_unavailable": {
       "title": "Assist FR offline: model unavailable",
-      "description": "The model could not be downloaded or verified: {error}\n\nCheck the Internet connection, then reload the integration. Without Internet access, copy the model files ({files}) into `{folder}` and reload the integration."
+      "description": "The model could not be downloaded or verified: {error}\n\nIf the connection or the server is at fault, a new attempt is made every hour. To avoid waiting, reload the integration. Without Internet access, copy the model files ({files}) into `{folder}` and reload the integration."
     },
     "model_update_failed": {
       "title": "Assist FR offline: new model not installed yet",
-      "description": "The new model could not be downloaded or verified: {error}\n\nThe previous model is still in use. Check the Internet connection, then reload the integration to try again. Without Internet access, copy the new model files ({files}) into `{folder}` and reload the integration."
+      "description": "The new model could not be downloaded or verified: {error}\n\nThe previous model is still in use. If the connection or the server is at fault, a new attempt is made every hour. To avoid waiting, reload the integration. Without Internet access, copy the new model files ({files}) into `{folder}` and reload the integration."
     }
   },
   "services": {

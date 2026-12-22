@@ -24,6 +24,10 @@ class ModelError(Exception):
     """Le modèle n'a pas pu être obtenu ou vérifié."""
 
 
+class DownloadError(ModelError):
+    """Le serveur n'a pas répondu comme prévu : un nouvel essai plus tard peut réussir."""
+
+
 def model_dir(hass: HomeAssistant, model: str) -> Path:
     """Dossier du modèle : dans le cache de Home Assistant, donc hors des sauvegardes."""
     return Path(hass.config.cache_path(DOMAIN, model))
@@ -76,7 +80,7 @@ async def _download(hass: HomeAssistant, url: str, dest: Path, digest: str) -> N
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=120)) as resp:
             if resp.status in (401, 403, 404):
-                raise ModelError(f"fichier introuvable ou dépôt privé (HTTP {resp.status}) : {url}")
+                raise DownloadError(f"fichier introuvable ou dépôt privé (HTTP {resp.status}) : {url}")
             resp.raise_for_status()
             f = await hass.async_add_executor_job(tmp.open, "wb")
             try:
@@ -89,7 +93,7 @@ async def _download(hass: HomeAssistant, url: str, dest: Path, digest: str) -> N
             raise ModelError(f"empreinte SHA-256 inattendue pour {dest.name}")
         await hass.async_add_executor_job(tmp.replace, dest)
     except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-        raise ModelError(f"téléchargement impossible ({err}) : {url}") from err
+        raise DownloadError(f"téléchargement impossible ({err}) : {url}") from err
     finally:
         await hass.async_add_executor_job(lambda: tmp.unlink(missing_ok=True))
 

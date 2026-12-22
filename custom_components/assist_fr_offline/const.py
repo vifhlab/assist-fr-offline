@@ -8,6 +8,7 @@ CONF_THRESHOLD = "threshold"
 DEFAULT_MODEL = "complet"
 DEFAULT_THRESHOLD = 0.85
 MAX_TOKENS = 64
+RETRY_DELAY = 3600  # secondes avant un nouvel essai, après un téléchargement raté
 
 HF_URL = "https://huggingface.co/{repo}/resolve/{revision}/{file}"
 

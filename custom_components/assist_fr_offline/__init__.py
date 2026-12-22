@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 import logging
 from pathlib import Path
 from typing import Any
@@ -10,9 +11,10 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -26,10 +28,11 @@ from .const import (
     DOMAIN,
     MAX_TOKENS,
     MODELS,
+    RETRY_DELAY,
     SERVICE_PROCESS,
 )
 from .core.brain import Brain
-from .download import ModelError, async_ensure_model, model_dir
+from .download import DownloadError, ModelError, async_ensure_model, model_dir
 from .snapshot import HassIO, build_snapshot
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +60,7 @@ class Runtime:
     entry: ConfigEntry
     brain: Brain | None = None
     error: str | None = None
+    cancel_retry: CALLBACK_TYPE | None = None
     io: HassIO = field(init=False)
 
     def __post_init__(self) -> None:
@@ -74,16 +78,31 @@ class Runtime:
         """Télécharge le modèle s'il manque, le vérifie et le charge.
 
         Pendant une mise à jour, le modèle précédent répond en attendant, s'il convient encore à cette version.
+        Un téléchargement raté est retenté toutes les heures, sans recharger l'intégration.
         """
+        self.cancel_retry = None
         try:
             directory = await async_ensure_model(self.hass, self.model, self._async_use_previous)
             await self._async_use(directory, MODELS[self.model]["files"])
         except (ModelError, OSError, ValueError, KeyError) as err:
             self._report(err)
+            # Une empreinte fausse ou un disque plein ne s'arrangent pas seuls : pas de nouvel essai, pour ne pas
+            # retélécharger des centaines de Mo toutes les heures.
+            if isinstance(err, DownloadError):
+                self.cancel_retry = async_call_later(self.hass, RETRY_DELAY, self._async_retry)
             return
         for issue in (ISSUE_MODEL, ISSUE_UPDATE):
             ir.async_delete_issue(self.hass, DOMAIN, issue)
         self.error = None
+
+    async def _async_retry(self, _now: datetime) -> None:
+        self.entry.async_create_background_task(self.hass, self.async_load(), f"{DOMAIN}_load")
+
+    def stop(self) -> None:
+        """Annule le nouvel essai prévu, quand l'intégration est déchargée."""
+        if self.cancel_retry is not None:
+            self.cancel_retry()
+            self.cancel_retry = None
 
     async def _async_use(self, directory: Path, files: dict[str, str]) -> None:
         """Charge le modèle du dossier et le met en service."""
@@ -96,6 +115,8 @@ class Runtime:
 
     async def _async_use_previous(self, directory: Path, files: dict[str, str]) -> None:
         """Met en service le modèle précédent, le temps de télécharger le nouveau."""
+        if self.brain is not None:  # nouvel essai : il répond déjà
+            return
         try:
             await self._async_use(directory, files)
         except (OSError, ValueError, KeyError) as err:
@@ -105,13 +126,15 @@ class Runtime:
 
     def _report(self, err: Exception) -> None:
         """Signale l'échec : simple avertissement si le modèle précédent répond encore, erreur sinon."""
+        repeated = self.error == str(err)  # une panne qui dure n'est écrite qu'une fois dans le journal
         self.error = str(err)
         if self.brain is None:
             issue, other, severity = ISSUE_MODEL, ISSUE_UPDATE, ir.IssueSeverity.ERROR
-            _LOGGER.error("Modèle indisponible : %s", err)
+            level, text = logging.ERROR, "Modèle indisponible : %s"
         else:
             issue, other, severity = ISSUE_UPDATE, ISSUE_MODEL, ir.IssueSeverity.WARNING
-            _LOGGER.warning("Nouveau modèle indisponible, le précédent reste en service : %s", err)
+            level, text = logging.WARNING, "Nouveau modèle indisponible, le précédent reste en service : %s"
+        _LOGGER.log(logging.DEBUG if repeated else level, text, err)
         ir.async_delete_issue(self.hass, DOMAIN, other)
         ir.async_create_issue(
             self.hass, DOMAIN, issue, is_fixable=False, severity=severity,
@@ -177,6 +200,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> 
     entry.runtime_data = runtime
     # Le téléchargement peut être long (273 Mo) : il se fait en tâche de fond, l'agent répond dès que le modèle est prêt.
     entry.async_create_background_task(hass, runtime.async_load(), f"{DOMAIN}_load")
+    entry.async_on_unload(runtime.stop)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

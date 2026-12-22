@@ -1,11 +1,13 @@
 """Mise à jour du modèle : le précédent reste en service tant que le nouveau n'est pas là."""
+from datetime import timedelta
 import hashlib
 
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
 from custom_components.assist_fr_offline import const, download, engine
 
@@ -94,6 +96,45 @@ async def test_previous_stays_when_download_fails(hass, aioclient_mock, installe
     assert entry.runtime_data.brain.classifier.config == b"nouveau"
     assert aioclient_mock.call_count == 1
     assert _issues(hass) == set()
+
+
+async def _wait_retry(hass):
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=const.RETRY_DELAY + 1))
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.mark.parametrize("has_previous", [True, False])
+async def test_failed_download_is_retried(hass, aioclient_mock, installed, has_previous):
+    """Deux échecs puis le serveur revient : le nouveau modèle arrive sans rechargement."""
+    if not has_previous:
+        const.MODELS["complet"]["previous"] = []
+    _serve(aioclient_mock, model={"status": 503})
+    entry = await _start(hass)
+    await _wait_retry(hass)
+    assert (entry.runtime_data.brain is not None) is has_previous
+    assert FileClassifier.loaded == ([b"ancien"] if has_previous else [])  # l'ancien n'est pas rechargé à chaque essai
+    aioclient_mock.clear_requests()
+    _serve(aioclient_mock)
+    await _wait_retry(hass)
+    assert entry.runtime_data.brain.classifier.config == b"nouveau"
+    assert entry.runtime_data.cancel_retry is None
+    assert _issues(hass) == set()
+
+
+async def test_wrong_digest_is_not_retried(hass, aioclient_mock, installed):
+    _serve(aioclient_mock, model={"content": b"autre chose"})
+    entry = await _start(hass)
+    assert entry.runtime_data.cancel_retry is None
+    assert _issues(hass) == {"model_update_failed"}
+
+
+async def test_unload_cancels_retry(hass, aioclient_mock, installed):
+    _serve(aioclient_mock, config={"status": 503})
+    entry = await _start(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    count = aioclient_mock.call_count
+    await _wait_retry(hass)
+    assert aioclient_mock.call_count == count
 
 
 async def test_unlisted_model_is_not_used(hass, aioclient_mock, installed):
