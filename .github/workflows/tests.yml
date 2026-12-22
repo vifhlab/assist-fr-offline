@@ -4,12 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Chaque nuit, sur la version stable la plus récente de Home Assistant : une nouvelle version peut casser
+  # l'intégration sans que le code ait changé.
+  schedule:
+    - cron: "43 3 * * *"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,8 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         # La plus ancienne version acceptée (celle de hacs.json) et la version courante,
-        # qui est celle de pytest-homeassistant dans requirements_test.txt.
-        homeassistant: ["2026.11.0", "courante"]
+        # qui est celle de pytest-homeassistant dans requirements_test.txt. « derniere » est la version
+        # stable la plus récente publiée : la nuit, et quand les tests sont lancés à la main.
+        homeassistant: >-
+          ${{ fromJSON(github.event_name == 'schedule' && '["derniere"]'
+          || github.event_name == 'workflow_dispatch' && '["2026.11.0", "courante", "derniere"]'
+          || '["2026.11.0", "courante"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +49,10 @@ jobs:
           version="$HA_VERSION"
           if [ "$version" = "courante" ]; then
             version="$(sed -n 's/^pytest-homeassistant==//p' requirements_test.txt)"
+          elif [ "$version" = "derniere" ]; then
+            version="$(curl -fsSL --retry 3 https://pypi.org/pypi/pytest-homeassistant/json | jq -er .info.version)"
           fi
+          echo "Home Assistant $version"
           sed "s/^pytest-homeassistant==.*/pytest-homeassistant==$version/" requirements_test.txt > "$RUNNER_TEMP/requirements.txt"
           pip install -r "$RUNNER_TEMP/requirements.txt" \
             -c "https://raw.githubusercontent.com/home-assistant/core/$version/homeassistant/package_constraints.txt"
