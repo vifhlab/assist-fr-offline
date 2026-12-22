@@ -84,7 +84,7 @@
     },
     "missed_phrases": {
       "name": "Read missed phrases",
-      "description": "Returns the local log of phrases that were not understood, if it is enabled in the integration options.",
+      "description": "Returns the local log of phrases that were not understood, if it is enabled in the integration options. Administrators only.",
       "fields": {
         "clear": {
           "name": "Clear",

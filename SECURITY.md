@@ -14,6 +14,7 @@ Indiquer la version de l'intégration, celle de Home Assistant, et de quoi repro
 
 - Une action exécutée alors que les garde-fous auraient dû l'empêcher : confiance sous le seuil, action sensible (alarme, serrure, portail, garage) sans verbe explicite ou sous 0,95, entité non exposée à Assist.
 - Une action sensible exécutée par l'agent de conversation sans confirmation, alors que l'option est activée.
+- Le journal des phrases ratées lu ou effacé par un compte qui n'est pas administrateur de Home Assistant.
 - Un fichier de modèle accepté alors que son empreinte SHA-256 ne correspond pas, ou un fichier écrit hors du dossier prévu pendant le téléchargement.
 - Une phrase ou une donnée de la maison qui sortirait de la machine.
 

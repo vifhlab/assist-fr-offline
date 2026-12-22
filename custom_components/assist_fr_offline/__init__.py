@@ -16,6 +16,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall, Servic
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -263,7 +264,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return {"enabled": runtime.log_missed, "count": len(phrases), "phrases": phrases}
 
     hass.http.register_view(MissedPhrasesView())
-    hass.services.async_register(DOMAIN, SERVICE_MISSED, missed_phrases, schema=MISSED_SCHEMA, supports_response=SupportsResponse.ONLY)
+    async_register_admin_service(hass, DOMAIN, SERVICE_MISSED, missed_phrases, MISSED_SCHEMA, SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, SERVICE_PROCESS, process, schema=PROCESS_SCHEMA, supports_response=SupportsResponse.ONLY)
     return True
 

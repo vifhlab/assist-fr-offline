@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.0-beta.7. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -212,7 +212,7 @@ data:
 response_variable: journal
 ```
 
-Contrairement au lien de téléchargement, cette action n'est pas réservée aux administrateurs : tout compte de ce Home Assistant peut l'appeler.
+Comme le lien de téléchargement, cette action est réservée aux administrateurs. Une automatisation qui se déclenche seule peut l'appeler.
 
 Désactiver l'option arrête l'enregistrement sans effacer ce qui est déjà noté. Supprimer l'intégration efface le journal.
 

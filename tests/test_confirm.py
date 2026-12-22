@@ -7,6 +7,7 @@ from pytest_homeassistant.common import async_mock_service
 from homeassistant.components import conversation
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import Unauthorized
 
 import custom_components.assist_fr_offline.conversation as agent
 from custom_components.assist_fr_offline.const import MAX_MISSED
@@ -158,3 +159,12 @@ async def test_download_from_the_options(hass: HomeAssistant, portail, hass_clie
     assert [p["text"] for p in (await response.json())["phrases"]] == ["raconte une blague à l'étage"]
     hass_admin_user.groups = []
     assert (await client.get(path)).status == 403
+
+
+async def test_missed_phrases_action_is_for_administrators(hass, setup, hass_admin_user, hass_read_only_user) -> None:
+    """Le journal contient des phrases de la maison : un compte ordinaire ne peut ni le lire, ni l'effacer."""
+    call = {"blocking": True, "return_response": True}
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(DOMAIN, "missed_phrases", {"clear": True}, context=Context(user_id=hass_read_only_user.id), **call)
+    assert "phrases" in await hass.services.async_call(DOMAIN, "missed_phrases", {}, context=Context(user_id=hass_admin_user.id), **call)
+    assert "phrases" in await hass.services.async_call(DOMAIN, "missed_phrases", {}, **call)

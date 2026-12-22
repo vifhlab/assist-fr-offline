@@ -84,7 +84,7 @@
     },
     "missed_phrases": {
       "name": "Lire les phrases ratées",
-      "description": "Rend le journal local des phrases non comprises, s'il est activé dans les options de l'intégration.",
+      "description": "Rend le journal local des phrases non comprises, s'il est activé dans les options de l'intégration. Réservé aux administrateurs.",
       "fields": {
         "clear": {
           "name": "Effacer",
