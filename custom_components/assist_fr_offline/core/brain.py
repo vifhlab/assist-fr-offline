@@ -112,6 +112,9 @@ def missing_words(text, intent, r, ents, reg, states):
         if all(distinct(e) for e in ents):
             return []
     extra = {t for e in ents for o in states.get(e["entity_id"], {}).get("attributes", {}).get("options") or [] for t in tokens(str(o))}
+    kinds = {states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") for e in ents}
+    if kinds <= {"gate", "garage"}:
+        extra |= {"portail", "portails"} | ({"garage"} if kinds == {"garage"} else set())
     if intent == "set_color":
         extra |= set(R.COLORS) | set(R.WHITE_K)
     return [as_written(w, text) for w in unknown_words(text, ents, areas, extra)]

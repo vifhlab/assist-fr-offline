@@ -36,6 +36,8 @@ def plan(text, intent, *entities, conf=0.99, areas=AREAS):
         ("monte le chauffage de la salle de bain", "increase", CHAUFFAGE, "salle"),
         ("mets la lampe du bureau en rouge", "set_color", LAMPE, "bureau"),
         ("ferme le volet du garage", "close", VOLET, "garage"),
+        ("ouvre le portail", "open", VOLET, "portail"),
+        ("ouvre le garage", "open", VOLET, "garage"),
         ("ferme le volet chez Zoé il y a du soleil", "close", VOLET, "Zoé"),
     ],
 )
@@ -63,6 +65,7 @@ def test_unknown_word_asks(text, intent, entity, word) -> None:
         ("mets la lampe en turquoise", "set_color", LAMPE),
         ("ferme la porte de garage", "close", GARAGE),
         ("ferme le garage", "close", GARAGE),
+        ("ferme le portail", "close", ent("cover.x", "Entrée voiture", device_class="gate")),
     ],
 )
 def test_ordinary_sentence_still_acts(text, intent, entity) -> None:
@@ -124,6 +127,8 @@ def test_sensitive_actions(text, intent, entity, question) -> None:
         ("arme l'alarme appartement pour la nuit", "alarm_arm", ["alarm_control_panel.a"]),
         ("désactive l'alarme du jardin code 1234", "alarm_disarm", ["alarm_control_panel.j"]),
         ("arme alarmo jardin", "alarm_arm", ["alarm_control_panel.j"]),
+        ("désarme alarmo appartement 0000", "alarm_disarm", ["alarm_control_panel.a"]),
+        ("arme alarmo appartement absence 1234", "alarm_arm", ["alarm_control_panel.a"]),
         ("arme l'alarme", "alarm_arm", []),
         ("arme l'alarme du grenier", "alarm_arm", []),
     ],

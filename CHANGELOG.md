@@ -4,9 +4,12 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.0-beta.2] - 2026-12-22
+
 ### Corrigé
 
-- Avec plusieurs alarmes, « arme l'alarme de l'appartement » trouve l'alarme « Alarmo Appartement » au lieu de demander laquelle.
+- Avec plusieurs alarmes, il était impossible de donner le code : « désarme alarmo appartement 1234 » redemandait toujours laquelle. « arme l'alarme de l'appartement » est aussi compris.
+- « ouvre le portail », sans portail exposé, dit qu'il est introuvable. Avant, un volet pouvait être proposé, ou même ouvert s'il était seul.
 - Quand une question propose plus de cinq appareils, elle dit combien il en reste (« ou 2 autres »).
 
 ## [0.5.0-beta.1] - 2026-12-22
@@ -69,7 +72,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.1...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.2...HEAD
+[0.5.0-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.1...0.5.0-beta.2
 [0.5.0-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0-beta.1
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.2...0.4.3

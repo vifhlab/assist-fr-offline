@@ -53,6 +53,10 @@ COMMON = set(
 CLAUSE = set("j je il elle on c ca car parce puisque ya y pour afin avant apres".split())
 
 
+# Rangés avec les volets par le résolveur, mais « ouvre le portail » ne doit pas proposer d'ouvrir un volet
+OPENINGS = {"portail", "portails", "garage"}
+
+
 def _command_tokens(text):
     """Mots de la commande, sans les explications qui l'entourent."""
     kept = []
@@ -107,7 +111,7 @@ def unknown_words(text, entities, areas, extra=()):
         if word in TYPE_OF:
             kinds = {TYPE_OF[word]} | TYPE_ALSO.get(TYPE_OF[word], set())
             # « la lampe du garage » : ici « garage » est un lieu, pas l'appareil à piloter
-            if linked and (word == "garage" or not kinds & domains) and not known(word):
+            if (word in OPENINGS or (linked and not kinds & domains)) and not known(word):
                 found.append(word)
             expected = after_type = True
             linked = False
