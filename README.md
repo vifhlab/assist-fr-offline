@@ -7,7 +7,18 @@
 
 > **In English:** a Home Assistant custom integration that understands written commands in **French** and controls your home fully offline, without a large language model. A small intent classifier, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
-Une intégration Home Assistant qui comprend des commandes écrites en français et pilote la maison **sans Internet et sans grand modèle de langage**. Elle s'appuie sur un petit classifieur d'intentions, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), qui tourne sur le processeur de la machine en une fraction de seconde.
+**Commander Home Assistant en français, sans Internet et sans grand modèle de langage.**
+
+L'intégration lit une phrase, reconnaît la demande, trouve les appareils concernés et agit. Tout se passe sur la machine de Home Assistant, sur un simple processeur.
+
+| Phrase | Ce qui se passe |
+| --- | --- |
+| « ferme les volets de la chambre » | Les volets se ferment |
+| « il fait combien dans le bureau ? » | La température est donnée en réponse |
+| « ajoute du pain à la liste de courses » | Le pain est ajouté à la liste |
+| « mets un minuteur de dix minutes » | Refus : les minuteurs sont hors du champ |
+
+**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : elle montre ce que le modèle comprend, sans rien piloter et sans envoyer les phrases.
 
 Elle ajoute deux choses à Home Assistant :
 
@@ -18,7 +29,7 @@ Elle ajoute deux choses à Home Assistant :
 
 ## Ce qu'elle sait faire
 
-53 intentions, toutes en français :
+Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), reconnaît 53 intentions :
 
 - allumer, éteindre, régler : lampes, prises, chauffage, ventilateurs, scènes, boutons, sélecteurs, nombres ;
 - volets, stores, portail, vannes ;
@@ -29,8 +40,6 @@ Elle ajoute deux choses à Home Assistant :
 - questions : état d'un appareil, température, humidité, capteurs, présence, sécurité, météo, ce qui est allumé, bilan de la maison, heure, agenda ;
 - listes : ajouter, cocher, lire ;
 - aide, et refus de ce qui sort du champ (minuteurs, rappels, recherches…).
-
-Exemples : « allume la lampe du salon », « ferme les volets de la chambre », « quelle température dans le bureau ? », « ajoute du pain à la liste de courses ».
 
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 
@@ -80,7 +89,13 @@ Au premier démarrage, l'intégration télécharge le modèle depuis Hugging Fac
 
 Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
 
-Six versions au choix :
+### Quelle version choisir
+
+- **PC ou mini-PC avec de la mémoire libre** : Complet, le réglage par défaut.
+- **Raspberry Pi ou mémoire limitée** : Complet allégé en int8. Presque autant de réponses justes, pour environ quatre fois moins de mémoire.
+- **Mémoire très limitée** : Petit allégé en int8, le plus léger. Il se trompe un peu plus souvent avec une confiance élevée (30 phrases sur 5 022 classées à tort dans une action, contre 23 pour les deux versions ci-dessus).
+
+Les six versions :
 
 | Modèle | Dépôt Hugging Face | Fichier de poids | Mémoire en plus dans Home Assistant |
 | --- | --- | --- | --- |
@@ -91,11 +106,11 @@ Six versions au choix :
 | Petit en demi-précision (fp16) | le même | `onnx/model_fp16.onnx`, 108 Mo | environ 140 Mo |
 | Petit allégé en int8 | [distilcamembert-ha-intents-fr-small-int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small-int8) | `onnx/model_int8.onnx`, 54 Mo | environ 90 Mo |
 
-La mémoire est celle que le chargement du modèle ajoute au processus de Home Assistant, mesurée sur un PC ; elle comprend une trentaine de Mo pour le découpage du texte. Les versions fp16 et int8 gardent leurs poids sur 16 ou 8 bits en mémoire, au prix d'un calcul plus lent. Sur un Raspberry Pi ou une autre petite machine, choisir une version int8 (de l'ordre de 0,1 à 0,2 seconde par phrase sur un Raspberry Pi 4, d'après une estimation faite sur processeur émulé, pas encore mesurée sur un vrai Pi).
+La mémoire est celle que le chargement du modèle ajoute au processus de Home Assistant, mesurée sur un PC ; elle comprend une trentaine de Mo pour le découpage du texte. Les versions fp16 et int8 gardent leurs poids sur 16 ou 8 bits en mémoire, au prix d'un calcul plus lent.
+
+Sur un Raspberry Pi 4, une version int8 devrait répondre en 0,1 à 0,2 seconde par phrase. C'est une estimation faite sur processeur émulé, pas encore mesurée sur un vrai Pi.
 
 **Sans Internet** : copier les fichiers du modèle depuis son dépôt dans `.cache/assist_fr_offline/<modèle>/` (`complet`, `complet-fp16`, `complet-int8`, `petit`, `petit-fp16` ou `petit-int8`), en gardant le rangement du dépôt, puis recharger l'intégration. Il faut `config.json`, `tokenizer.json` et le fichier de poids du tableau. Les fichiers sont acceptés si leurs empreintes sont les bonnes.
-
-Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour Complet et Petit, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
 
 ## L'action `assist_fr_offline.process`
 
@@ -171,6 +186,12 @@ pytest -q
 ```
 
 Pour proposer une modification ou signaler un problème, voir [CONTRIBUTING.md](CONTRIBUTING.md). Les changements d'une version à l'autre sont dans [CHANGELOG.md](CHANGELOG.md), et la façon de signaler une faille dans [SECURITY.md](SECURITY.md).
+
+### Comment le calcul est fait
+
+Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour Complet et Petit, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
+
+### Organisation du code
 
 Le dossier `core/` (résolution des appareils, lectures, plan) ne dépend pas de Home Assistant. `engine.py` fait le calcul du réseau en numpy ; `tests/test_engine.py` le compare à des sorties PyTorch enregistrées (variable `ASSIST_FR_REF_MODEL` : dossier d'un modèle accompagné de `reference.json`). `engine_int8.py` lit le fichier ONNX int8 sans le paquet `onnx` et fait le calcul quantifié ; `engine_fp16.py` lit le fichier ONNX fp16 et réutilise le calcul de `engine.py`. `tests/test_engine_int8.py` et `tests/test_engine_fp16.py` les comparent aux sorties d'ONNX Runtime sur de minuscules modèles aléatoires (`tests/fixtures/mini_int8/` et `mini_fp16/`, fabriqués par leur `fabrique.py`).
 
