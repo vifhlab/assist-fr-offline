@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Corrigé
+
+- Une alarme appelée par son nom entier est reconnue même sans le mot « alarme » : « active vigie jardin ».
+
 ## [0.5.0-beta.3] - 2026-12-22
 
 ### Ajouté

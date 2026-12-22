@@ -439,7 +439,11 @@ def alarm_plan(text, intent, reg, states, out):
     if re.search(r"\b(reveil|reveille|incendie|feu|fumee|minuteur|timer|rappel)\b", t):
         out["reason"] = "pas une alarme de sécurité"
         return out
-    if not re.search(r"\b(alarme|alarmes|surveillance|securite|protection|centrale|sirene|sirenes|arme|armer|armes|desarme|desarmer|desarmes)\b", t):
+    exp = [e for e in reg["all"] if e["domain"] == "alarm_control_panel" and e["exposed"]]
+    toks = tokens(text)
+    # le nom entier d'une centrale vaut le mot « alarme » : « active vigie jardin ». Un nom d'un seul mot est trop vague
+    called = any(phrase_score(n, toks) >= 0.8 for e in exp for n in [e["name"], *e.get("aliases", [])] if len(tokens(n)) > 1)
+    if not called and not re.search(r"\b(alarme|alarmes|surveillance|securite|protection|centrale|sirene|sirenes|arme|armer|armes|desarme|desarmer|desarmes)\b", t):
         out["reason"] = "alarme non nommée"
         return out
     neg = bool(re.search(r"\b(desarm\w*|desactiv\w*|coupe\w*|arret\w*|stop|eteins|eteindre|enleve|retire)\b", t))
@@ -447,8 +451,6 @@ def alarm_plan(text, intent, reg, states, out):
     if (intent == "alarm_arm" and neg) or (intent == "alarm_disarm" and pos and not neg):
         out["reason"] = "armer ou désarmer : demande contradictoire"
         return out
-    panels = [e for e in reg["all"] if e["domain"] == "alarm_control_panel"]
-    exp = [e for e in panels if e["exposed"]]
     if not exp:
         out.update(handled=True, reply="Aucune alarme exposée à Assist.")
         return out

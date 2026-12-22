@@ -141,6 +141,14 @@ def test_alarm_panel_named_in_the_sentence(text, intent, expected) -> None:
         assert out["reply"] == "Précise : Centrale Étage, Centrale Jardin ?"
 
 
+def test_alarm_panel_called_by_its_full_name() -> None:
+    """Le nom entier d'une centrale suffit, sans le mot « alarme »."""
+    panels = [ent("alarm_control_panel.a", "Vigie Étage"), ent("alarm_control_panel.j", "Vigie Jardin")]
+    assert [c["entity_id"] for c in plan("active vigie étage absence 1234", "alarm_arm", *panels)["calls"]] == ["alarm_control_panel.a"]
+    assert plan("active étage absence", "alarm_arm", *panels)["reason"] == "alarme non nommée"
+    assert plan("active la maison", "alarm_arm", ent("alarm_control_panel.m", "Maison"))["reason"] == "alarme non nommée"
+
+
 def test_alarm_panel_with_a_single_word_name() -> None:
     panels = [ent("alarm_control_panel.a", "Alarme"), ent("alarm_control_panel.j", "Jardin")]
     assert [c["entity_id"] for c in plan("arme l'alarme", "alarm_arm", *panels)["calls"]] == ["alarm_control_panel.a"]
