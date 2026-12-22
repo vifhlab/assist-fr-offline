@@ -42,7 +42,8 @@ def installed(hass, monkeypatch, tmp_path):
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
     monkeypatch.setattr(engine, "NumpyClassifier", FileClassifier)
     monkeypatch.setattr(FileClassifier, "loaded", [])
-    spec = {"repo": "exemple/modele", "revision": "abc", "files": _digests(NEW), "previous": [_digests(OLD)]}
+    spec = {"repo": "exemple/modele", "revision": "abc", "version": "2.0", "files": _digests(NEW),
+            "previous": [{"version": "1.0", "files": _digests(OLD)}]}
     monkeypatch.setitem(const.MODELS, "complet", spec)
     directory = download.model_dir(hass, "complet")
     directory.mkdir(parents=True)
@@ -61,7 +62,7 @@ def _serve(aioclient_mock, **kwargs):
 async def _start(hass):
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
-    entry = MockConfigEntry(domain=DOMAIN, options={"model": "complet", "threshold": 0.85})
+    entry = MockConfigEntry(domain=DOMAIN, title="Assist FR hors ligne", options={"model": "complet", "threshold": 0.85})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -183,7 +184,7 @@ def switching(hass, installed, monkeypatch):
     """Le modèle complet est à jour et en place ; le petit est proposé, mais pas encore téléchargé."""
     for name, data in NEW.items():
         (installed / name).write_bytes(data)
-    spec = {"repo": "exemple/petit", "revision": "def", "files": _digests(SMALL)}
+    spec = {"repo": "exemple/petit", "revision": "def", "version": "2.0", "files": _digests(SMALL)}
     monkeypatch.setitem(const.MODELS, "petit", spec)
     return installed
 
@@ -287,6 +288,45 @@ async def test_going_back_during_download(hass, aioclient_mock, switching):
     assert _issues(hass) == set()
 
 
+def _sensor(hass):
+    state = hass.states.get("sensor.assist_fr_hors_ligne_active_model")
+    return state.state, state.attributes["version"], state.attributes["selected_model"], state.attributes["status"]
+
+
+async def test_sensor_follows_update(hass, aioclient_mock, installed):
+    """L'ancienne version du modèle est annoncée tant que c'est elle qui répond."""
+    _serve(aioclient_mock, model={"status": 503})
+    await _start(hass)
+    assert _sensor(hass) == ("complet", "1.0", "complet", "error")
+    aioclient_mock.clear_requests()
+    _serve(aioclient_mock)
+    await _wait_retry(hass)
+    assert _sensor(hass) == ("complet", "2.0", "complet", "ready")
+
+
+async def test_sensor_follows_switch(hass, aioclient_mock, switching):
+    entry = await _start(hass)
+    assert _sensor(hass) == ("complet", "2.0", "complet", "ready")
+    during = []
+
+    async def answer(method, url, data):
+        during.append(_sensor(hass))
+        return AiohttpClientMockResponse(method, url, response=SMALL[url.path.rsplit("/", 1)[1]])
+
+    for name in SMALL:
+        aioclient_mock.get(const.HF_URL.format(repo="exemple/petit", revision="def", file=name), side_effect=answer)
+    await _choose(hass, entry, "petit")
+    assert during == [("complet", "2.0", "petit", "loading")] * 3
+    assert _sensor(hass) == ("petit", "2.0", "petit", "ready")
+
+
+async def test_sensor_without_model(hass, aioclient_mock, installed):
+    const.MODELS["complet"]["previous"] = []
+    _serve(aioclient_mock, config={"status": 503})
+    await _start(hass)
+    assert _sensor(hass) == ("unknown", None, "complet", "error")
+
+
 async def test_threshold_change_does_not_reload_model(hass, aioclient_mock, switching):
     entry = await _start(hass)
     await _choose(hass, entry, "complet", 0.7)
@@ -298,7 +338,10 @@ async def test_threshold_change_does_not_reload_model(hass, aioclient_mock, swit
 def test_previous_models_are_declared_like_current(model):
     """Chaque modèle précédent déclaré est complet et différent de l'actuel."""
     spec = const.MODELS[model]
-    for files in spec.get("previous", []):
+    assert spec["version"]
+    for previous in spec.get("previous", []):
+        files = previous["files"]
+        assert previous["version"]
         assert {"config.json", "tokenizer.json"} < set(files)
         assert sum(name.endswith((".safetensors", ".onnx")) for name in files) == 1
         assert files != spec["files"]

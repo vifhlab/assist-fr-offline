@@ -41,11 +41,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def check_files(directory: Path, model: str) -> tuple[list[str], dict[str, str] | None]:
+def check_files(directory: Path, model: str) -> tuple[list[str], dict | None]:
     """Compare le dossier au modèle attendu (à appeler hors de la boucle d'événements).
 
-    Rend les fichiers absents ou dont l'empreinte ne correspond pas, et, s'il en manque, les fichiers du modèle
-    précédent quand il est là en entier et que cette version de l'intégration l'accepte encore.
+    Rend les fichiers absents ou dont l'empreinte ne correspond pas, et, s'il en manque, la description du modèle
+    précédent (version, fichiers) quand il est là en entier et que cette version de l'intégration l'accepte encore.
     """
     found: dict[str, str | None] = {}
 
@@ -58,13 +58,13 @@ def check_files(directory: Path, model: str) -> tuple[list[str], dict[str, str] 
     spec = MODELS[model]
     missing = [name for name, digest in spec["files"].items() if not matches(name, digest)]
     if missing:
-        for files in spec.get("previous", []):
-            if all(matches(name, digest) for name, digest in files.items()):
-                return missing, files
+        for previous in spec.get("previous", []):
+            if all(matches(name, digest) for name, digest in previous["files"].items()):
+                return missing, previous
     return missing, None
 
 
-def _find_other(root: Path, model: str) -> tuple[Path, dict[str, str]] | None:
+def _find_other(root: Path, model: str) -> tuple[Path, dict] | None:
     """Cherche une autre version du modèle, entière et acceptée : elle peut répondre en attendant celle choisie."""
     for other, spec in MODELS.items():
         directory = root / other
@@ -72,7 +72,7 @@ def _find_other(root: Path, model: str) -> tuple[Path, dict[str, str]] | None:
             continue
         missing, previous = check_files(directory, other)
         if not missing:
-            return directory, spec["files"]
+            return directory, spec
         if previous is not None:
             return directory, previous
     return None
@@ -132,7 +132,7 @@ async def _download(hass: HomeAssistant, url: str, dest: Path, digest: str) -> N
 async def async_ensure_model(
     hass: HomeAssistant,
     model: str,
-    on_previous: Callable[[Path, dict[str, str]], Awaitable[None]] | None = None,
+    on_previous: Callable[[Path, dict], Awaitable[None]] | None = None,
 ) -> Path:
     """Rend le dossier du modèle, après téléchargement des fichiers manquants.
 

@@ -25,7 +25,7 @@ Elle ajoute deux choses à Home Assistant :
 - un **agent de conversation** (« Assist FR hors ligne »), à choisir dans un assistant vocal ou textuel d'Assist ;
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation.
 
-> Version 0.4.3. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.4.4-beta.1 (version d'essai). À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -92,6 +92,8 @@ Quand une nouvelle version de l'intégration apporte un nouveau modèle, elle le
 Pour changer de version (de Complet à Petit, par exemple), ouvrir les options de l'intégration : pas besoin de redémarrer. L'ancienne version répond jusqu'à ce que la nouvelle soit téléchargée, vérifiée et chargée, puis elle est effacée du disque. Revenir en arrière demande donc de la retélécharger. Pendant le passage de l'une à l'autre, les deux sont brièvement en mémoire.
 
 Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
+
+Le capteur de diagnostic « Modèle actif », sur la fiche de l'intégration, montre le modèle qui répond en ce moment. Ses attributs donnent sa version, le modèle choisi dans les options et l'état (en service, téléchargement ou chargement, échec).
 
 ### Quelle version choisir
 

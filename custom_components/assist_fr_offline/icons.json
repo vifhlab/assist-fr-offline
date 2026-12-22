@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "sensor": {
+      "active_model": {
+        "default": "mdi:brain"
+      }
+    }
+  }
+}

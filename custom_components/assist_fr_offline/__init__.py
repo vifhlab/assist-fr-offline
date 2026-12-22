@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 import logging
@@ -37,10 +38,15 @@ from .download import DownloadError, ModelError, async_ensure_model, model_dir, 
 from .snapshot import HassIO, build_snapshot
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.CONVERSATION]
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 ISSUE_MODEL = "model_unavailable"
 ISSUE_UPDATE = "model_update_failed"
+
+STATUS_READY = "ready"  # le modèle choisi est en service
+STATUS_LOADING = "loading"  # téléchargement, vérification ou chargement en cours
+STATUS_ERROR = "error"  # le modèle choisi n'a pas pu être obtenu ou chargé
+STATUSES = [STATUS_READY, STATUS_LOADING, STATUS_ERROR]
 
 type AssistFrConfigEntry = ConfigEntry[Runtime]
 
@@ -60,11 +66,15 @@ class Runtime:
     hass: HomeAssistant
     entry: ConfigEntry
     brain: Brain | None = None
+    active_model: str | None = None  # celui qui répond en ce moment, pas forcément celui choisi
+    active_version: str | None = None
+    status: str = STATUS_LOADING
     error: str | None = None
     cancel_retry: CALLBACK_TYPE | None = None
     requested: str | None = None  # modèle en service ou en cours de chargement
     loading: asyncio.Task[None] | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    listeners: set[Callable[[], None]] = field(default_factory=set)
     io: HassIO = field(init=False)
 
     def __post_init__(self) -> None:
@@ -79,12 +89,25 @@ class Runtime:
         return self.entry.options.get(CONF_MODEL, self.entry.data.get(CONF_MODEL, DEFAULT_MODEL))
 
     @callback
+    def async_listen(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Prévient à chaque changement du modèle actif, du modèle choisi ou de l'état. Rend de quoi se désabonner."""
+        self.listeners.add(listener)
+        return lambda: self.listeners.discard(listener)
+
+    @callback
+    def _async_set_status(self, status: str) -> None:
+        self.status = status
+        for listener in list(self.listeners):
+            listener()
+
+    @callback
     def async_start_load(self) -> None:
         """Lance le chargement du modèle choisi en tâche de fond, à la place de celui en cours s'il y en a un."""
         self.stop()
         if self.loading is not None:
             self.loading.cancel()
         self.requested = self.model
+        self._async_set_status(STATUS_LOADING)
         self.loading = self.entry.async_create_background_task(self.hass, self._async_load(self.requested), f"{DOMAIN}_load")
 
     async def _async_load(self, model: str) -> None:
@@ -97,7 +120,7 @@ class Runtime:
             try:
                 on_previous = self._async_use_previous if self.brain is None else None
                 directory = await async_ensure_model(self.hass, model, on_previous)
-                await self._async_use(directory, MODELS[model]["files"])
+                await self._async_use(directory, MODELS[model])
             except (ModelError, OSError, ValueError, KeyError) as err:
                 self._report(err, model)
                 # Une empreinte fausse ou un disque plein ne s'arrangent pas seuls : pas de nouvel essai, pour ne pas
@@ -108,6 +131,7 @@ class Runtime:
             for issue in (ISSUE_MODEL, ISSUE_UPDATE):
                 ir.async_delete_issue(self.hass, DOMAIN, issue)
             self.error = None
+            self._async_set_status(STATUS_READY)
             await self.hass.async_add_executor_job(remove_other_models, directory.parent, model)
 
     @callback
@@ -122,28 +146,31 @@ class Runtime:
             self.cancel_retry()
             self.cancel_retry = None
 
-    async def _async_use(self, directory: Path, files: dict[str, str]) -> None:
+    async def _async_use(self, directory: Path, spec: dict) -> None:
         """Charge le modèle du dossier et le met en service."""
         from .engine import NumpyClassifier  # import tardif : numpy et tokenizers hors de la boucle d'événements
 
-        weights = next(name for name in files if name.endswith((".safetensors", ".onnx")))
+        weights = next(name for name in spec["files"] if name.endswith((".safetensors", ".onnx")))
         classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
         self.brain = Brain(classifier)
+        self.active_model, self.active_version = directory.name, spec["version"]
         _LOGGER.info("Modèle « %s » chargé (%d intentions)", directory.name, len(classifier.labels))
 
-    async def _async_use_previous(self, directory: Path, files: dict[str, str]) -> None:
+    async def _async_use_previous(self, directory: Path, spec: dict) -> None:
         """Met en service un modèle déjà présent, le temps de télécharger le nouveau."""
         try:
-            await self._async_use(directory, files)
+            await self._async_use(directory, spec)
         except (OSError, ValueError, KeyError) as err:
             _LOGGER.warning("Modèle précédent inutilisable : %s", err)
             return
         _LOGGER.info("Le modèle précédent reste en service pendant le téléchargement du nouveau")
+        self._async_set_status(STATUS_LOADING)
 
     def _report(self, err: Exception, model: str) -> None:
         """Signale l'échec : simple avertissement si le modèle précédent répond encore, erreur sinon."""
         repeated = self.error == str(err)  # une panne qui dure n'est écrite qu'une fois dans le journal
         self.error = str(err)
+        self._async_set_status(STATUS_ERROR)
         if self.brain is None:
             issue, other, severity = ISSUE_MODEL, ISSUE_UPDATE, ir.IssueSeverity.ERROR
             level, text = logging.ERROR, "Modèle indisponible : %s"
