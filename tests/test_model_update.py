@@ -2,6 +2,8 @@
 import asyncio
 from datetime import timedelta
 import hashlib
+import json
+from pathlib import Path
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -299,16 +301,16 @@ async def test_card_follows_update(hass, aioclient_mock, installed):
     """L'ancienne version du modèle est annoncée tant que c'est elle qui répond."""
     _serve(aioclient_mock, model={"status": 503})
     await _start(hass)
-    assert _card(hass) == "Complet fp32, modèle v1.0"
+    assert _card(hass) == "Modèle actif : Complet fp32 (version 1.0)"
     aioclient_mock.clear_requests()
     _serve(aioclient_mock)
     await _wait_retry(hass)
-    assert _card(hass) == "Complet fp32, modèle v2.0"
+    assert _card(hass) == "Modèle actif : Complet fp32 (version 2.0)"
 
 
 async def test_card_follows_switch(hass, aioclient_mock, switching):
     entry = await _start(hass)
-    assert _card(hass) == "Complet fp32, modèle v2.0"
+    assert _card(hass) == "Modèle actif : Complet fp32 (version 2.0)"
     during = []
 
     async def answer(method, url, data):
@@ -318,14 +320,22 @@ async def test_card_follows_switch(hass, aioclient_mock, switching):
     for name in SMALL:
         aioclient_mock.get(const.HF_URL.format(repo="exemple/petit", revision="def", file=name), side_effect=answer)
     await _choose(hass, entry, "petit")
-    assert during == ["Complet fp32, modèle v2.0"] * 3
-    assert _card(hass) == "Petit fp32, modèle v2.0"
+    assert during == ["Modèle actif : Complet fp32 (version 2.0)"] * 3
+    assert _card(hass) == "Modèle actif : Petit fp32 (version 2.0)"
+
+
+async def test_card_shows_integration_version(hass, aioclient_mock, switching):
+    """La version affichée est celle de manifest.json, sans rien à recopier à la main."""
+    entry = await _start(hass)
+    manifest = json.loads((Path(const.__file__).parent / "manifest.json").read_text())
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert device.sw_version == manifest["version"]
 
 
 async def test_card_is_cleared_without_model(hass, aioclient_mock, switching):
     """Après un redémarrage sans modèle utilisable, la carte n'annonce plus celui d'avant."""
     entry = await _start(hass)
-    assert _card(hass) == "Complet fp32, modèle v2.0"
+    assert _card(hass) == "Modèle actif : Complet fp32 (version 2.0)"
     assert await hass.config_entries.async_unload(entry.entry_id)
     (switching / "config.json").unlink()
     _serve(aioclient_mock, config={"status": 503})

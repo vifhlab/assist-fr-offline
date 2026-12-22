@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import (
     ATTR_EXECUTE,
@@ -59,6 +60,7 @@ class Runtime:
 
     hass: HomeAssistant
     entry: ConfigEntry
+    version: str  # celle de l'intégration, lue dans manifest.json
     brain: Brain | None = None
     error: str | None = None
     cancel_retry: CALLBACK_TYPE | None = None
@@ -124,13 +126,14 @@ class Runtime:
 
     @callback
     def async_show_model(self, text: str | None) -> None:
-        """Écrit le modèle qui répond sur la carte « Informations sur le service » de l'intégration."""
+        """Écrit le modèle qui répond et la version de l'intégration sur la carte « Informations sur le service »."""
         dr.async_get(self.hass).async_get_or_create(
             config_entry_id=self.entry.entry_id,
             identifiers={(DOMAIN, self.entry.entry_id)},
             name=self.entry.title,
             entry_type=dr.DeviceEntryType.SERVICE,
             model=text,
+            sw_version=self.version,  # affichée « Version … » par Home Assistant
         )
 
     async def _async_use(self, directory: Path, spec: dict) -> None:
@@ -140,7 +143,7 @@ class Runtime:
         weights = next(name for name in spec["files"] if name.endswith((".safetensors", ".onnx")))
         classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
         self.brain = Brain(classifier)
-        self.async_show_model(f"{MODELS[directory.name]['name']}, modèle v{spec['version']}")
+        self.async_show_model(f"Modèle actif : {MODELS[directory.name]['name']} (version {spec['version']})")
         _LOGGER.info("Modèle « %s » chargé (%d intentions)", directory.name, len(classifier.labels))
 
     async def _async_use_previous(self, directory: Path, spec: dict) -> None:
@@ -224,7 +227,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> bool:
-    runtime = Runtime(hass, entry)
+    integration = await async_get_integration(hass, DOMAIN)
+    runtime = Runtime(hass, entry, str(integration.version))
     entry.runtime_data = runtime
     runtime.async_show_model(None)  # rien ne répond encore : ne pas laisser l'indication d'avant le redémarrage
     # Le téléchargement peut être long (273 Mo) : il se fait en tâche de fond, l'agent répond dès que le modèle est prêt.
