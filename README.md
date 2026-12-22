@@ -184,4 +184,4 @@ Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
 
 ## Soutenir le projet
 
-Ce projet est fait sur du temps libre. Pour encourager la suite : [GitHub Sponsors](https://github.com/sponsors/vifhlab).
+Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
