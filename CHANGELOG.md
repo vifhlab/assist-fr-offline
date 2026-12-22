@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Modifié
+
+- Les diagnostics indiquent si la confirmation et le journal sont activés, et combien de phrases le journal contient, jamais les phrases.
+
 ## [0.5.0-beta.4] - 2026-12-22
 
 ### Corrigé

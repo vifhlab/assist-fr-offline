@@ -342,6 +342,11 @@ async def test_diagnostics(hass, aioclient_mock, installed):
     assert data["active_model"] == {"model": "complet", "version": "1.0", "revision": None}
     assert (data["threshold"], data["loading"], data["retry_scheduled"]) == (0.85, False, True)
     assert "503" in data["last_error"]
+    assert (data["confirm_sensitive"], data["log_missed"], data["missed_phrases_count"]) == (True, False, 0)
+    await entry.runtime_data.missed.async_add({"text": "allume le phare", "intent": "unknown", "confidence": 0.5}, "essai")
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    assert data["missed_phrases_count"] == 1
+    assert "phare" not in str(data)
     entry.runtime_data.error = f"Permission denied: '{hass.config.config_dir}/.cache/x'"
     data = await async_get_config_entry_diagnostics(hass, entry)
     assert data["last_error"] == "Permission denied: '<config>/.cache/x'"
