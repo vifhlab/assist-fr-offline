@@ -35,10 +35,11 @@ SEC_WORDS = {"porte": {"door", "garage_door", "opening"}, "portes": {"door", "ga
              "ouvertures": {"opening", "door", "window"}, "fumee": {"smoke"}, "incendie": {"smoke"}, "feu": {"smoke"}, "gaz": {"gas"},
              "fuite": {"moisture"}, "eau": {"moisture"}, "inondation": {"moisture"}, "co": {"carbon_monoxide"}, "monoxyde": {"carbon_monoxide"},
              "serrure": {"lock"}, "verrou": {"lock"}, "verrouillee": {"lock"}, "portail": {"gate"}, "boite": {"opening"}}
-ALARM_FR = {"disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
+NO_STATE = {"unavailable": "indisponible", "unknown": "état inconnu"}
+ALARM_FR = {**NO_STATE, "disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
             "armed_vacation": "armée (vacances)", "armed_custom_bypass": "armée (perso)", "triggered": "DÉCLENCHÉE", "pending": "en attente",
             "arming": "en cours d'armement", "disarming": "en cours de désarmement"}
-WEATHER_FR = {"clear-night": "nuit claire", "cloudy": "nuageux", "fog": "brouillard", "hail": "grêle", "lightning": "orage",
+WEATHER_FR = {**NO_STATE, "clear-night": "nuit claire", "cloudy": "nuageux", "fog": "brouillard", "hail": "grêle", "lightning": "orage",
               "lightning-rainy": "orage et pluie", "partlycloudy": "partiellement nuageux", "pouring": "averses", "rainy": "pluie",
               "snowy": "neige", "snowy-rainy": "neige et pluie", "sunny": "ensoleillé", "windy": "venteux", "windy-variant": "venteux et nuageux",
               "exceptional": "exceptionnel"}
@@ -117,6 +118,10 @@ def score(qt, et):
     return tot
 
 
+def alive(states, e):
+    return states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)
+
+
 def label(reg, e, dup_names):
     an = area_name(reg, e.get("area"))
     return e["name"] if (dup_names or not an) else an
@@ -138,34 +143,42 @@ def climate_or_sensor(text, intent, reg, states):
                                              norm(e["name"]))]
     cands = amb or cands
     qt = [t for t in query_tokens(text) if t not in ("temperature", "temperatures", "humidite", "fait", "chaud", "froid", "degres", "degre")]
+    named = bool(area_ids)
     if area_ids:
         sel = [e for e in cands if e.get("area") in area_ids]
     elif qt:
         sc = [(score(qt, ent_tokens(reg, e, states, False)), e) for e in cands]
         best = max((s for s, _ in sc), default=0)
         sel = [e for s, e in sc if s >= 0.8 and s >= best - 0.05] if best >= 0.8 else cands
+        named = best >= 0.8
     else:
         # toutes les pièces : un thermomètre par pièce (de préférence nommé thermomètre/sonde), sans les capteurs hors pièce
-        live = [e for e in cands if (e.get("area") or re.search(r"thermo|sonde", norm(e["name"])))
-                and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
+        live = [e for e in cands if (e.get("area") or re.search(r"thermo|sonde", norm(e["name"]))) and alive(states, e)]
         per = {}
         for e in sorted(live, key=lambda e: 0 if re.search(r"thermo|sonde|hygro", norm(e["name"])) else 1):
             per.setdefault(e.get("area") or e["entity_id"], e)
         sel = list(per.values()) or cands
-    sel = [e for e in sel if states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
-    if not sel:
+    asked, sel = sel, [e for e in sel if alive(states, e)]
+    if not asked:
         return None
+    # une pièce ou un capteur demandé qui ne répond pas est annoncé, au lieu d'être passé sous silence
+    covered = {e.get("area") for e in sel} - {None}
+    dead = [e for e in asked if e not in sel and e.get("area") not in covered] if named or not sel else []
+    dead = list(dict.fromkeys(label(reg, e, False) for e in dead))
+    if not sel:
+        return f"{', '.join(dead[:12])} : capteur{'s' * (len(dead) > 1)} indisponible{'s' * (len(dead) > 1)}"
+    tail = f", {', '.join(dead[:12])} indisponible{'s' * (len(dead) > 1)}" if dead else ""
     areas_seen = [e.get("area") for e in sel]
     dup = len(set(areas_seen)) < len(areas_seen)
     if len(sel) == 1:
         e = sel[0]
-        return f"{label(reg, e, dup)} : {fmt_val(states[e['entity_id']])}"
+        return f"{label(reg, e, dup)} : {fmt_val(states[e['entity_id']])}{tail}"
 
     def short(e):
         t = re.sub(r"(?i)\b(thermom[eè]tre|temp[ée]rature|temperature|humidit[ée]|capteur|sonde)\b", "", label(reg, e, dup))
         return re.sub(r"\s+", " ", t).strip() or label(reg, e, dup)
 
-    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12])
+    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12]) + tail
 
 
 def query_sensor(text, reg, states):
@@ -196,6 +209,8 @@ def query_sensor(text, reg, states):
 
 def sec_state(e, s):
     st = s.get("state")
+    if st in NO_STATE:
+        return NO_STATE[st]
     if e["domain"] == "alarm_control_panel":
         return ALARM_FR.get(st, st)
     if e["domain"] == "lock":
@@ -327,7 +342,7 @@ def query_presence(text, reg, states):
     sel = named or ps
 
     def where(st):
-        return {"home": "à la maison", "not_home": "pas à la maison"}.get(st, st)
+        return {**NO_STATE, "home": "à la maison", "not_home": "pas à la maison"}.get(st, st)
 
     return ", ".join(f"{e['name'].split()[0]} : {where(states[e['entity_id']]['state'])}" for e in sel)
 
