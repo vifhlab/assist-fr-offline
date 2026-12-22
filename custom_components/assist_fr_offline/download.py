@@ -64,6 +64,37 @@ def check_files(directory: Path, model: str) -> tuple[list[str], dict[str, str] 
     return missing, None
 
 
+def _find_other(root: Path, model: str) -> tuple[Path, dict[str, str]] | None:
+    """Cherche une autre version du modèle, entière et acceptée : elle peut répondre en attendant celle choisie."""
+    for other, spec in MODELS.items():
+        directory = root / other
+        if other == model or not directory.is_dir():
+            continue
+        missing, previous = check_files(directory, other)
+        if not missing:
+            return directory, spec["files"]
+        if previous is not None:
+            return directory, previous
+    return None
+
+
+def remove_other_models(root: Path, model: str) -> None:
+    """Efface les autres versions du modèle (à appeler une fois celle choisie en service).
+
+    Seuls les dossiers qui portent le nom d'un modèle de l'intégration sont touchés.
+    """
+    for other in MODELS:
+        directory = root / other
+        if other == model or not directory.is_dir():
+            continue
+        try:
+            shutil.rmtree(directory)
+        except OSError as err:
+            _LOGGER.warning("Ancien modèle non effacé : %s", err)
+        else:
+            _LOGGER.info("Ancien modèle « %s » effacé", other)
+
+
 def _install(staging: Path, directory: Path, names: list[str]) -> None:
     """Met en place les fichiers téléchargés et vérifiés, puis vide le dossier d'attente."""
     for name in names:
@@ -107,15 +138,19 @@ async def async_ensure_model(
 
     Les fichiers arrivent dans un dossier d'attente et ne remplacent ceux en place qu'une fois tous vérifiés : un
     téléchargement interrompu laisse l'ancien modèle intact, et reprend ensuite aux fichiers qui manquent encore.
-    on_previous est appelé avant le téléchargement si le modèle précédent est utilisable en attendant.
+    on_previous est appelé avant le téléchargement si un modèle déjà là est utilisable en attendant : le précédent
+    de la même version, sinon une autre version (complet, petit…).
     """
     directory = model_dir(hass, model)
     await hass.async_add_executor_job(lambda: directory.mkdir(parents=True, exist_ok=True))
     todo, previous = await hass.async_add_executor_job(check_files, directory, model)
     if not todo:
         return directory
-    if previous is not None and on_previous is not None:
-        await on_previous(directory, previous)
+    if on_previous is not None:
+        if previous is not None:
+            await on_previous(directory, previous)
+        elif other := await hass.async_add_executor_job(_find_other, directory.parent, model):
+            await on_previous(*other)
     spec = MODELS[model]
     staging = directory / STAGING
     waiting, _ = await hass.async_add_executor_job(check_files, staging, model)

@@ -8,9 +8,12 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 - Changement de modèle sans coupure : quand une mise à jour apporte un nouveau modèle, le précédent reste en service jusqu'à ce que le nouveau soit téléchargé et vérifié. Si le téléchargement échoue, il continue de répondre et un avertissement s'affiche dans Home Assistant. Un téléchargement interrompu reprend aux fichiers manquants.
 - Nouvel essai automatique toutes les heures quand le téléchargement du modèle échoue à cause de la connexion ou du serveur, y compris à la première installation.
+- Changement de version dans les options (de Complet à Petit, par exemple) sans coupure : l'ancienne version répond jusqu'à ce que la nouvelle soit prête.
 
 ### Modifié
 
+- Une seule version du modèle est gardée sur le disque : les autres sont effacées dès que celle choisie est en service, y compris celles laissées par les versions précédentes de l'intégration. Revenir à une version effacée demande de la retélécharger.
+- Changer le seuil de confiance ne recharge plus le modèle.
 - Choix du modèle : noms plus courts (Complet ou Petit, en fp32, fp16 ou int8), versions rangées dans le même ordre que dans le README, mémoire ajoutée à Home Assistant affichée à la place de la taille du téléchargement. Le modèle déjà choisi ne change pas.
 
 ## [0.4.2] - 2026-12-22

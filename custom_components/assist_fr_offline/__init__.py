@@ -1,6 +1,7 @@
 """Assist FR hors ligne : comprend des commandes en français sans Internet, avec un classifieur local."""
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 import logging
@@ -11,7 +12,7 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
@@ -32,7 +33,7 @@ from .const import (
     SERVICE_PROCESS,
 )
 from .core.brain import Brain
-from .download import DownloadError, ModelError, async_ensure_model, model_dir
+from .download import DownloadError, ModelError, async_ensure_model, model_dir, remove_other_models
 from .snapshot import HassIO, build_snapshot
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,6 +62,9 @@ class Runtime:
     brain: Brain | None = None
     error: str | None = None
     cancel_retry: CALLBACK_TYPE | None = None
+    requested: str | None = None  # modèle en service ou en cours de chargement
+    loading: asyncio.Task[None] | None = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     io: HassIO = field(init=False)
 
     def __post_init__(self) -> None:
@@ -74,32 +78,46 @@ class Runtime:
     def model(self) -> str:
         return self.entry.options.get(CONF_MODEL, self.entry.data.get(CONF_MODEL, DEFAULT_MODEL))
 
-    async def async_load(self) -> None:
-        """Télécharge le modèle s'il manque, le vérifie et le charge.
+    @callback
+    def async_start_load(self) -> None:
+        """Lance le chargement du modèle choisi en tâche de fond, à la place de celui en cours s'il y en a un."""
+        self.stop()
+        if self.loading is not None:
+            self.loading.cancel()
+        self.requested = self.model
+        self.loading = self.entry.async_create_background_task(self.hass, self._async_load(self.requested), f"{DOMAIN}_load")
 
-        Pendant une mise à jour, le modèle précédent répond en attendant, s'il convient encore à cette version.
+    async def _async_load(self, model: str) -> None:
+        """Télécharge le modèle s'il manque, le vérifie, le met en service, puis efface les autres versions.
+
+        En attendant, l'agent répond avec le modèle déjà en service, ou avec un modèle déjà présent et encore accepté.
         Un téléchargement raté est retenté toutes les heures, sans recharger l'intégration.
         """
+        async with self.lock:  # un chargement annulé finit d'abord de ranger ses fichiers
+            try:
+                on_previous = self._async_use_previous if self.brain is None else None
+                directory = await async_ensure_model(self.hass, model, on_previous)
+                await self._async_use(directory, MODELS[model]["files"])
+            except (ModelError, OSError, ValueError, KeyError) as err:
+                self._report(err, model)
+                # Une empreinte fausse ou un disque plein ne s'arrangent pas seuls : pas de nouvel essai, pour ne pas
+                # retélécharger des centaines de Mo toutes les heures.
+                if isinstance(err, DownloadError):
+                    self.cancel_retry = async_call_later(self.hass, RETRY_DELAY, self._async_retry)
+                return
+            for issue in (ISSUE_MODEL, ISSUE_UPDATE):
+                ir.async_delete_issue(self.hass, DOMAIN, issue)
+            self.error = None
+            await self.hass.async_add_executor_job(remove_other_models, directory.parent, model)
+
+    @callback
+    def _async_retry(self, _now: datetime) -> None:
         self.cancel_retry = None
-        try:
-            directory = await async_ensure_model(self.hass, self.model, self._async_use_previous)
-            await self._async_use(directory, MODELS[self.model]["files"])
-        except (ModelError, OSError, ValueError, KeyError) as err:
-            self._report(err)
-            # Une empreinte fausse ou un disque plein ne s'arrangent pas seuls : pas de nouvel essai, pour ne pas
-            # retélécharger des centaines de Mo toutes les heures.
-            if isinstance(err, DownloadError):
-                self.cancel_retry = async_call_later(self.hass, RETRY_DELAY, self._async_retry)
-            return
-        for issue in (ISSUE_MODEL, ISSUE_UPDATE):
-            ir.async_delete_issue(self.hass, DOMAIN, issue)
-        self.error = None
+        self.async_start_load()
 
-    async def _async_retry(self, _now: datetime) -> None:
-        self.entry.async_create_background_task(self.hass, self.async_load(), f"{DOMAIN}_load")
-
+    @callback
     def stop(self) -> None:
-        """Annule le nouvel essai prévu, quand l'intégration est déchargée."""
+        """Annule le nouvel essai prévu, quand l'intégration est déchargée ou qu'un autre chargement commence."""
         if self.cancel_retry is not None:
             self.cancel_retry()
             self.cancel_retry = None
@@ -111,12 +129,10 @@ class Runtime:
         weights = next(name for name in files if name.endswith((".safetensors", ".onnx")))
         classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
         self.brain = Brain(classifier)
-        _LOGGER.info("Modèle « %s » chargé (%d intentions)", self.model, len(classifier.labels))
+        _LOGGER.info("Modèle « %s » chargé (%d intentions)", directory.name, len(classifier.labels))
 
     async def _async_use_previous(self, directory: Path, files: dict[str, str]) -> None:
-        """Met en service le modèle précédent, le temps de télécharger le nouveau."""
-        if self.brain is not None:  # nouvel essai : il répond déjà
-            return
+        """Met en service un modèle déjà présent, le temps de télécharger le nouveau."""
         try:
             await self._async_use(directory, files)
         except (OSError, ValueError, KeyError) as err:
@@ -124,7 +140,7 @@ class Runtime:
             return
         _LOGGER.info("Le modèle précédent reste en service pendant le téléchargement du nouveau")
 
-    def _report(self, err: Exception) -> None:
+    def _report(self, err: Exception, model: str) -> None:
         """Signale l'échec : simple avertissement si le modèle précédent répond encore, erreur sinon."""
         repeated = self.error == str(err)  # une panne qui dure n'est écrite qu'une fois dans le journal
         self.error = str(err)
@@ -141,8 +157,8 @@ class Runtime:
             translation_key=issue,
             translation_placeholders={
                 "error": str(err),
-                "folder": str(model_dir(self.hass, self.model)),
-                "files": ", ".join(MODELS[self.model]["files"]),
+                "folder": str(model_dir(self.hass, model)),
+                "files": ", ".join(MODELS[model]["files"]),
             },
         )
 
@@ -199,15 +215,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> 
     runtime = Runtime(hass, entry)
     entry.runtime_data = runtime
     # Le téléchargement peut être long (273 Mo) : il se fait en tâche de fond, l'agent répond dès que le modèle est prêt.
-    entry.async_create_background_task(hass, runtime.async_load(), f"{DOMAIN}_load")
+    runtime.async_start_load()
     entry.async_on_unload(runtime.stop)
-    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def _async_reload(hass: HomeAssistant, entry: AssistFrConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+async def _async_options_updated(hass: HomeAssistant, entry: AssistFrConfigEntry) -> None:
+    """Applique les options sans recharger l'intégration : le modèle en service répond jusqu'à l'arrivée du nouveau.
+
+    Le seuil de confiance est relu à chaque phrase, il n'y a rien à faire pour lui.
+    """
+    runtime = entry.runtime_data
+    if runtime.model != runtime.requested:
+        runtime.async_start_load()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> bool:

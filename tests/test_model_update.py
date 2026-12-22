@@ -1,9 +1,11 @@
 """Mise à jour du modèle : le précédent reste en service tant que le nouveau n'est pas là."""
+import asyncio
 from datetime import timedelta
 import hashlib
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMockResponse
 
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
@@ -171,6 +173,125 @@ async def test_interrupted_install_is_finished(hass, aioclient_mock, installed):
     entry = await _start(hass)
     assert entry.runtime_data.brain.classifier.config == b"nouveau"
     assert aioclient_mock.call_count == 0
+
+
+SMALL = {"config.json": b"petit", "tokenizer.json": b"commun", "model.safetensors": b"\x02" * 1000}
+
+
+@pytest.fixture
+def switching(hass, installed, monkeypatch):
+    """Le modèle complet est à jour et en place ; le petit est proposé, mais pas encore téléchargé."""
+    for name, data in NEW.items():
+        (installed / name).write_bytes(data)
+    spec = {"repo": "exemple/petit", "revision": "def", "files": _digests(SMALL)}
+    monkeypatch.setitem(const.MODELS, "petit", spec)
+    return installed
+
+
+def _serve_small(aioclient_mock, **kwargs):
+    for name, data in SMALL.items():
+        url = const.HF_URL.format(repo="exemple/petit", revision="def", file=name)
+        aioclient_mock.get(url, **(kwargs.get(name.split(".")[0]) or {"content": data}))
+
+
+async def _choose(hass, entry, model, threshold=0.85):
+    hass.config_entries.async_update_entry(entry, options={"model": model, "threshold": threshold})
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_switch_keeps_old_until_ready_then_removes_it(hass, aioclient_mock, switching):
+    entry = await _start(hass)
+    runtime = entry.runtime_data
+    during = []
+
+    async def answer(method, url, data):
+        during.append((runtime.brain.classifier.config, switching.is_dir()))
+        return AiohttpClientMockResponse(method, url, response=SMALL[url.path.rsplit("/", 1)[1]])
+
+    for name in SMALL:
+        aioclient_mock.get(const.HF_URL.format(repo="exemple/petit", revision="def", file=name), side_effect=answer)
+    others = switching.parent / "autre_dossier"
+    others.mkdir()
+    await _choose(hass, entry, "petit")
+    assert during == [(b"nouveau", True)] * 3
+    assert entry.runtime_data is runtime  # pas de rechargement, donc pas de coupure
+    assert runtime.brain.classifier.config == b"petit"
+    assert not switching.exists()
+    assert others.is_dir()  # seuls les dossiers des modèles sont effacés
+    assert _issues(hass) == set()
+
+
+async def test_failed_switch_keeps_old_even_after_reload(hass, aioclient_mock, switching):
+    entry = await _start(hass)
+    _serve_small(aioclient_mock, model={"status": 503})
+    await _choose(hass, entry, "petit")
+    assert entry.runtime_data.brain.classifier.config == b"nouveau"
+    assert _issues(hass) == {"model_update_failed"}
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.brain.classifier.config == b"nouveau"
+    assert {name: (switching / name).read_bytes() for name in NEW} == NEW
+
+    aioclient_mock.clear_requests()
+    _serve_small(aioclient_mock)
+    await _wait_retry(hass)
+    assert entry.runtime_data.brain.classifier.config == b"petit"
+    assert not switching.exists()
+    assert _issues(hass) == set()
+
+
+async def test_unreadable_new_model_keeps_old(hass, aioclient_mock, switching, monkeypatch):
+    """Téléchargé et vérifié, mais impossible à charger : l'ancien n'est ni remplacé ni effacé."""
+    entry = await _start(hass)
+    monkeypatch.setattr(FileClassifier, "broken", b"petit")
+    _serve_small(aioclient_mock)
+    await _choose(hass, entry, "petit")
+    assert entry.runtime_data.brain.classifier.config == b"nouveau"
+    assert switching.is_dir()
+    assert _issues(hass) == {"model_update_failed"}
+
+
+async def test_going_back_cancels_failed_switch(hass, aioclient_mock, switching):
+    entry = await _start(hass)
+    _serve_small(aioclient_mock, model={"status": 503})
+    await _choose(hass, entry, "petit")
+    count = aioclient_mock.call_count
+    await _choose(hass, entry, "complet")
+    assert entry.runtime_data.brain.classifier.config == b"nouveau"
+    assert entry.runtime_data.cancel_retry is None
+    assert _issues(hass) == set()
+    assert not (switching.parent / "petit").exists()
+    await _wait_retry(hass)
+    assert aioclient_mock.call_count == count
+
+
+async def test_going_back_during_download(hass, aioclient_mock, switching):
+    """Retour à l'ancien choix pendant le téléchargement : celui-ci est abandonné."""
+    entry = await _start(hass)
+    started = asyncio.Event()
+
+    async def hang(method, url, data):
+        started.set()
+        await asyncio.Event().wait()
+
+    for name in SMALL:
+        aioclient_mock.get(const.HF_URL.format(repo="exemple/petit", revision="def", file=name), side_effect=hang)
+    hass.config_entries.async_update_entry(entry, options={"model": "petit", "threshold": 0.85})
+    async with asyncio.timeout(5):
+        await started.wait()
+    await _choose(hass, entry, "complet")
+    assert entry.runtime_data.brain.classifier.config == b"nouveau"
+    assert switching.is_dir()
+    assert not (switching.parent / "petit").exists()
+    assert _issues(hass) == set()
+
+
+async def test_threshold_change_does_not_reload_model(hass, aioclient_mock, switching):
+    entry = await _start(hass)
+    await _choose(hass, entry, "complet", 0.7)
+    assert FileClassifier.loaded == [b"nouveau"]
+    assert entry.runtime_data.threshold == 0.7
 
 
 @pytest.mark.parametrize("model", list(const.MODELS))

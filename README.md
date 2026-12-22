@@ -89,6 +89,8 @@ Au premier démarrage, l'intégration télécharge le modèle depuis Hugging Fac
 
 Quand une nouvelle version de l'intégration apporte un nouveau modèle, elle le télécharge au redémarrage. Le modèle précédent continue de répondre en attendant, y compris si le téléchargement échoue, sauf s'il ne convient plus à la nouvelle version. Un téléchargement raté est retenté toutes les heures.
 
+Pour changer de version (de Complet à Petit, par exemple), ouvrir les options de l'intégration : pas besoin de redémarrer. L'ancienne version répond jusqu'à ce que la nouvelle soit téléchargée, vérifiée et chargée, puis elle est effacée du disque. Revenir en arrière demande donc de la retélécharger. Pendant le passage de l'une à l'autre, les deux sont brièvement en mémoire.
+
 Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
 
 ### Quelle version choisir
