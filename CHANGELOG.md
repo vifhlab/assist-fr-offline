@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Ajouté
+
+- Changement de modèle sans coupure : quand une mise à jour apporte un nouveau modèle, le précédent reste en service jusqu'à ce que le nouveau soit téléchargé et vérifié. Si le téléchargement échoue, il continue de répondre et un avertissement s'affiche dans Home Assistant. Un téléchargement interrompu reprend aux fichiers manquants.
+
 ### Modifié
 
 - Choix du modèle : noms plus courts (Complet ou Petit, en fp32, fp16 ou int8), versions rangées dans le même ordre que dans le README, mémoire ajoutée à Home Assistant affichée à la place de la taille du téléchargement. Le modèle déjà choisi ne change pas.

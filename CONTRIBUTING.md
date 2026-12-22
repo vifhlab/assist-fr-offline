@@ -45,6 +45,7 @@ Quelques règles :
 - Aucune donnée personnelle dans le code, les tests ou les exemples : pas de vrai nom d'appareil, de pièce inhabituelle, de personne ou de lieu.
 - Les garde-fous de sécurité (seuils, verbe explicite pour les actions sensibles, entités exposées seulement) ne s'assouplissent pas sans discussion préalable dans un ticket.
 - Les fichiers `engine.py`, `engine_fp16.py` et `engine_int8.py` ont été comparés phrase par phrase aux modèles ONNX de référence. Un changement dans le calcul doit redonner les mêmes réponses ; le dire dans la proposition.
+- Pour livrer un nouveau modèle, changer `revision` et `files` dans `const.py`, et ajouter les anciens `files` en tête de `previous` si l'ancien modèle marche encore avec le code (mêmes intentions, même format) : il reste ainsi en service pendant le téléchargement. Ne jamais supprimer ni recréer un dépôt Hugging Face : les versions déjà publiées y prennent leur modèle.
 - Le dossier `core/` ne dépend pas de Home Assistant et doit le rester.
 
 Les contributions sont publiées sous la licence du projet (MIT).

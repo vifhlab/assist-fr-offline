@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import logging
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -35,6 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.CONVERSATION]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 ISSUE_MODEL = "model_unavailable"
+ISSUE_UPDATE = "model_update_failed"
 
 type AssistFrConfigEntry = ConfigEntry[Runtime]
 
@@ -69,30 +71,57 @@ class Runtime:
         return self.entry.options.get(CONF_MODEL, self.entry.data.get(CONF_MODEL, DEFAULT_MODEL))
 
     async def async_load(self) -> None:
-        """Télécharge le modèle s'il manque, le vérifie et le charge."""
+        """Télécharge le modèle s'il manque, le vérifie et le charge.
+
+        Pendant une mise à jour, le modèle précédent répond en attendant, s'il convient encore à cette version.
+        """
+        try:
+            directory = await async_ensure_model(self.hass, self.model, self._async_use_previous)
+            await self._async_use(directory, MODELS[self.model]["files"])
+        except (ModelError, OSError, ValueError, KeyError) as err:
+            self._report(err)
+            return
+        for issue in (ISSUE_MODEL, ISSUE_UPDATE):
+            ir.async_delete_issue(self.hass, DOMAIN, issue)
+        self.error = None
+
+    async def _async_use(self, directory: Path, files: dict[str, str]) -> None:
+        """Charge le modèle du dossier et le met en service."""
         from .engine import NumpyClassifier  # import tardif : numpy et tokenizers hors de la boucle d'événements
 
-        try:
-            directory = await async_ensure_model(self.hass, self.model)
-            weights = next(name for name in MODELS[self.model]["files"] if name.endswith((".safetensors", ".onnx")))
-            classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
-        except (ModelError, OSError, ValueError, KeyError) as err:
-            self.error = str(err)
-            _LOGGER.error("Modèle indisponible : %s", err)
-            ir.async_create_issue(
-                self.hass, DOMAIN, ISSUE_MODEL, is_fixable=False, severity=ir.IssueSeverity.ERROR,
-                translation_key=ISSUE_MODEL,
-                translation_placeholders={
-                    "error": str(err),
-                    "folder": str(model_dir(self.hass, self.model)),
-                    "files": ", ".join(MODELS[self.model]["files"]),
-                },
-            )
-            return
-        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_MODEL)
-        self.error = None
+        weights = next(name for name in files if name.endswith((".safetensors", ".onnx")))
+        classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
         self.brain = Brain(classifier)
         _LOGGER.info("Modèle « %s » chargé (%d intentions)", self.model, len(classifier.labels))
+
+    async def _async_use_previous(self, directory: Path, files: dict[str, str]) -> None:
+        """Met en service le modèle précédent, le temps de télécharger le nouveau."""
+        try:
+            await self._async_use(directory, files)
+        except (OSError, ValueError, KeyError) as err:
+            _LOGGER.warning("Modèle précédent inutilisable : %s", err)
+            return
+        _LOGGER.info("Le modèle précédent reste en service pendant le téléchargement du nouveau")
+
+    def _report(self, err: Exception) -> None:
+        """Signale l'échec : simple avertissement si le modèle précédent répond encore, erreur sinon."""
+        self.error = str(err)
+        if self.brain is None:
+            issue, other, severity = ISSUE_MODEL, ISSUE_UPDATE, ir.IssueSeverity.ERROR
+            _LOGGER.error("Modèle indisponible : %s", err)
+        else:
+            issue, other, severity = ISSUE_UPDATE, ISSUE_MODEL, ir.IssueSeverity.WARNING
+            _LOGGER.warning("Nouveau modèle indisponible, le précédent reste en service : %s", err)
+        ir.async_delete_issue(self.hass, DOMAIN, other)
+        ir.async_create_issue(
+            self.hass, DOMAIN, issue, is_fixable=False, severity=severity,
+            translation_key=issue,
+            translation_placeholders={
+                "error": str(err),
+                "folder": str(model_dir(self.hass, self.model)),
+                "files": ", ".join(MODELS[self.model]["files"]),
+            },
+        )
 
     async def async_plan(self, text: str, threshold: float | None = None) -> dict[str, Any]:
         """Rend le plan du cœur pour une phrase : appels à faire, réponse à dire ou raison du refus."""

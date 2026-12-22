@@ -15,6 +15,11 @@ HF_URL = "https://huggingface.co/{repo}/resolve/{revision}/{file}"
 # fichier ONNX en demi-précision (engine_fp16.py) ou quantifié en int8 (engine_int8.py), lus directement.
 # Chaque fichier est vérifié par son empreinte SHA-256 après téléchargement et à chaque démarrage.
 # La révision est un commit précis du dépôt : une mise à jour du dépôt ne casse pas les versions déjà installées.
+#
+# « previous » (facultatif) : les fichiers des modèles livrés par les versions précédentes, du plus récent au plus
+# ancien. Pendant une mise à jour, un modèle de cette liste reste en service tant que le nouveau n'est pas téléchargé
+# et vérifié. N'y mettre qu'un modèle essayé avec le code actuel : mêmes intentions, même format. Un modèle installé
+# qui n'est pas dans la liste n'est jamais utilisé.
 MODELS: dict[str, dict] = {
     "complet": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr",

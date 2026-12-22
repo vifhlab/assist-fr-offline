@@ -87,6 +87,8 @@ Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne �
 
 Au premier démarrage, l'intégration télécharge le modèle depuis Hugging Face (une seule fois), vérifie l'empreinte SHA-256 de chaque fichier, puis n'a plus besoin d'Internet. Les empreintes sont revérifiées à chaque démarrage.
 
+Quand une nouvelle version de l'intégration apporte un nouveau modèle, elle le télécharge au redémarrage. Le modèle précédent continue de répondre en attendant, y compris si le téléchargement échoue, sauf s'il ne convient plus à la nouvelle version.
+
 Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
 
 ### Quelle version choisir

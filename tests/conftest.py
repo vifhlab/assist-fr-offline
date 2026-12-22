@@ -24,7 +24,7 @@ def fake_model(monkeypatch):
     from custom_components.assist_fr_offline import download
     import custom_components.assist_fr_offline as integ
 
-    async def ensure(hass, model):
+    async def ensure(hass, model, on_previous=None):
         return download.model_dir(hass, model)
 
     monkeypatch.setattr(integ, "async_ensure_model", ensure)

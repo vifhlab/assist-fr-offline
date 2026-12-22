@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import hashlib
 import logging
 from pathlib import Path
+import shutil
 
 import aiohttp
 
@@ -15,6 +17,7 @@ from .const import DOMAIN, HF_URL, MODELS
 
 _LOGGER = logging.getLogger(__name__)
 _CHUNK = 1 << 20
+STAGING = "en_attente"  # sous-dossier des fichiers téléchargés, pas encore mis en place
 
 
 class ModelError(Exception):
@@ -34,14 +37,36 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def missing_files(directory: Path, model: str) -> list[str]:
-    """Fichiers absents ou dont l'empreinte ne correspond pas (à appeler hors de la boucle d'événements)."""
-    out = []
-    for name, digest in MODELS[model]["files"].items():
-        path = directory / name
-        if not path.is_file() or sha256_file(path) != digest:
-            out.append(name)
-    return out
+def check_files(directory: Path, model: str) -> tuple[list[str], dict[str, str] | None]:
+    """Compare le dossier au modèle attendu (à appeler hors de la boucle d'événements).
+
+    Rend les fichiers absents ou dont l'empreinte ne correspond pas, et, s'il en manque, les fichiers du modèle
+    précédent quand il est là en entier et que cette version de l'intégration l'accepte encore.
+    """
+    found: dict[str, str | None] = {}
+
+    def matches(name: str, digest: str) -> bool:
+        if name not in found:
+            path = directory / name
+            found[name] = sha256_file(path) if path.is_file() else None
+        return found[name] == digest
+
+    spec = MODELS[model]
+    missing = [name for name, digest in spec["files"].items() if not matches(name, digest)]
+    if missing:
+        for files in spec.get("previous", []):
+            if all(matches(name, digest) for name, digest in files.items()):
+                return missing, files
+    return missing, None
+
+
+def _install(staging: Path, directory: Path, names: list[str]) -> None:
+    """Met en place les fichiers téléchargés et vérifiés, puis vide le dossier d'attente."""
+    for name in names:
+        dest = directory / name  # même rangement que dans le dépôt (onnx/model_int8.onnx)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        (staging / name).replace(dest)
+    shutil.rmtree(staging, ignore_errors=True)
 
 
 async def _download(hass: HomeAssistant, url: str, dest: Path, digest: str) -> None:
@@ -69,16 +94,34 @@ async def _download(hass: HomeAssistant, url: str, dest: Path, digest: str) -> N
         await hass.async_add_executor_job(lambda: tmp.unlink(missing_ok=True))
 
 
-async def async_ensure_model(hass: HomeAssistant, model: str) -> Path:
-    """Rend le dossier du modèle, après téléchargement des fichiers manquants."""
+async def async_ensure_model(
+    hass: HomeAssistant,
+    model: str,
+    on_previous: Callable[[Path, dict[str, str]], Awaitable[None]] | None = None,
+) -> Path:
+    """Rend le dossier du modèle, après téléchargement des fichiers manquants.
+
+    Les fichiers arrivent dans un dossier d'attente et ne remplacent ceux en place qu'une fois tous vérifiés : un
+    téléchargement interrompu laisse l'ancien modèle intact, et reprend ensuite aux fichiers qui manquent encore.
+    on_previous est appelé avant le téléchargement si le modèle précédent est utilisable en attendant.
+    """
     directory = model_dir(hass, model)
     await hass.async_add_executor_job(lambda: directory.mkdir(parents=True, exist_ok=True))
-    todo = await hass.async_add_executor_job(missing_files, directory, model)
+    todo, previous = await hass.async_add_executor_job(check_files, directory, model)
+    if not todo:
+        return directory
+    if previous is not None and on_previous is not None:
+        await on_previous(directory, previous)
     spec = MODELS[model]
+    staging = directory / STAGING
+    waiting, _ = await hass.async_add_executor_job(check_files, staging, model)
     for name in todo:
+        if name not in waiting:
+            continue
         url = HF_URL.format(repo=spec["repo"], revision=spec["revision"], file=name)
         _LOGGER.info("Téléchargement de %s", url)
-        dest = directory / name  # même rangement que dans le dépôt (onnx/model_int8.onnx)
+        dest = staging / name
         await hass.async_add_executor_job(lambda d=dest: d.parent.mkdir(parents=True, exist_ok=True))
         await _download(hass, url, dest, spec["files"][name])
+    await hass.async_add_executor_job(_install, staging, directory, todo)
     return directory
