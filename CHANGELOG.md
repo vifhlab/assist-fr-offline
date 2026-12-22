@@ -10,7 +10,7 @@ Version d'essai : la version stable reste la 0.4.3.
 
 ### Ajouté
 
-- Capteur de diagnostic « Modèle actif » : le modèle qui répond en ce moment, avec en attributs sa version, le modèle choisi dans les options et l'état (en service, téléchargement ou chargement, échec).
+- La carte « Informations sur le service » montre le modèle qui répond en ce moment et sa version, par exemple « Complet fp32, modèle v1.0 ».
 
 ## [0.4.3] - 2026-12-22
 

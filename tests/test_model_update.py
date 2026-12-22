@@ -7,7 +7,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMockResponse
 
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -42,7 +42,7 @@ def installed(hass, monkeypatch, tmp_path):
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
     monkeypatch.setattr(engine, "NumpyClassifier", FileClassifier)
     monkeypatch.setattr(FileClassifier, "loaded", [])
-    spec = {"repo": "exemple/modele", "revision": "abc", "version": "2.0", "files": _digests(NEW),
+    spec = {"name": "Complet fp32", "repo": "exemple/modele", "revision": "abc", "version": "2.0", "files": _digests(NEW),
             "previous": [{"version": "1.0", "files": _digests(OLD)}]}
     monkeypatch.setitem(const.MODELS, "complet", spec)
     directory = download.model_dir(hass, "complet")
@@ -62,7 +62,7 @@ def _serve(aioclient_mock, **kwargs):
 async def _start(hass):
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
-    entry = MockConfigEntry(domain=DOMAIN, title="Assist FR hors ligne", options={"model": "complet", "threshold": 0.85})
+    entry = MockConfigEntry(domain=DOMAIN, options={"model": "complet", "threshold": 0.85})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -184,7 +184,7 @@ def switching(hass, installed, monkeypatch):
     """Le modèle complet est à jour et en place ; le petit est proposé, mais pas encore téléchargé."""
     for name, data in NEW.items():
         (installed / name).write_bytes(data)
-    spec = {"repo": "exemple/petit", "revision": "def", "version": "2.0", "files": _digests(SMALL)}
+    spec = {"name": "Petit fp32", "repo": "exemple/petit", "revision": "def", "version": "2.0", "files": _digests(SMALL)}
     monkeypatch.setitem(const.MODELS, "petit", spec)
     return installed
 
@@ -288,43 +288,50 @@ async def test_going_back_during_download(hass, aioclient_mock, switching):
     assert _issues(hass) == set()
 
 
-def _sensor(hass):
-    state = hass.states.get("sensor.assist_fr_hors_ligne_active_model")
-    return state.state, state.attributes["version"], state.attributes["selected_model"], state.attributes["status"]
+def _card(hass):
+    """Le modèle écrit sur la carte « Informations sur le service »."""
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return device.model
 
 
-async def test_sensor_follows_update(hass, aioclient_mock, installed):
+async def test_card_follows_update(hass, aioclient_mock, installed):
     """L'ancienne version du modèle est annoncée tant que c'est elle qui répond."""
     _serve(aioclient_mock, model={"status": 503})
     await _start(hass)
-    assert _sensor(hass) == ("complet", "1.0", "complet", "error")
+    assert _card(hass) == "Complet fp32, modèle v1.0"
     aioclient_mock.clear_requests()
     _serve(aioclient_mock)
     await _wait_retry(hass)
-    assert _sensor(hass) == ("complet", "2.0", "complet", "ready")
+    assert _card(hass) == "Complet fp32, modèle v2.0"
 
 
-async def test_sensor_follows_switch(hass, aioclient_mock, switching):
+async def test_card_follows_switch(hass, aioclient_mock, switching):
     entry = await _start(hass)
-    assert _sensor(hass) == ("complet", "2.0", "complet", "ready")
+    assert _card(hass) == "Complet fp32, modèle v2.0"
     during = []
 
     async def answer(method, url, data):
-        during.append(_sensor(hass))
+        during.append(_card(hass))
         return AiohttpClientMockResponse(method, url, response=SMALL[url.path.rsplit("/", 1)[1]])
 
     for name in SMALL:
         aioclient_mock.get(const.HF_URL.format(repo="exemple/petit", revision="def", file=name), side_effect=answer)
     await _choose(hass, entry, "petit")
-    assert during == [("complet", "2.0", "petit", "loading")] * 3
-    assert _sensor(hass) == ("petit", "2.0", "petit", "ready")
+    assert during == ["Complet fp32, modèle v2.0"] * 3
+    assert _card(hass) == "Petit fp32, modèle v2.0"
 
 
-async def test_sensor_without_model(hass, aioclient_mock, installed):
-    const.MODELS["complet"]["previous"] = []
+async def test_card_is_cleared_without_model(hass, aioclient_mock, switching):
+    """Après un redémarrage sans modèle utilisable, la carte n'annonce plus celui d'avant."""
+    entry = await _start(hass)
+    assert _card(hass) == "Complet fp32, modèle v2.0"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    (switching / "config.json").unlink()
     _serve(aioclient_mock, config={"status": 503})
-    await _start(hass)
-    assert _sensor(hass) == ("unknown", None, "complet", "error")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _card(hass) is None
 
 
 async def test_threshold_change_does_not_reload_model(hass, aioclient_mock, switching):
@@ -338,7 +345,7 @@ async def test_threshold_change_does_not_reload_model(hass, aioclient_mock, swit
 def test_previous_models_are_declared_like_current(model):
     """Chaque modèle précédent déclaré est complet et différent de l'actuel."""
     spec = const.MODELS[model]
-    assert spec["version"]
+    assert spec["name"] and spec["version"]
     for previous in spec.get("previous", []):
         files = previous["files"]
         assert previous["version"]

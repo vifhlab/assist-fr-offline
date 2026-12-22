@@ -44,45 +44,6 @@
       }
     }
   },
-  "entity": {
-    "sensor": {
-      "active_model": {
-        "name": "Active model",
-        "state": {
-          "complet": "Full fp32",
-          "complet-fp16": "Full fp16",
-          "complet-int8": "Full int8",
-          "petit": "Small fp32",
-          "petit-fp16": "Small fp16",
-          "petit-int8": "Small int8"
-        },
-        "state_attributes": {
-          "version": {
-            "name": "Version"
-          },
-          "selected_model": {
-            "name": "Selected model",
-            "state": {
-              "complet": "Full fp32",
-              "complet-fp16": "Full fp16",
-              "complet-int8": "Full int8",
-              "petit": "Small fp32",
-              "petit-fp16": "Small fp16",
-              "petit-int8": "Small int8"
-            }
-          },
-          "status": {
-            "name": "Status",
-            "state": {
-              "ready": "In service",
-              "loading": "Downloading or loading",
-              "error": "Failed"
-            }
-          }
-        }
-      }
-    }
-  },
   "issues": {
     "model_unavailable": {
       "title": "Assist FR offline: model unavailable",

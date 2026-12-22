@@ -93,7 +93,7 @@ Pour changer de version (de Complet à Petit, par exemple), ouvrir les options d
 
 Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
 
-Le capteur de diagnostic « Modèle actif », sur la fiche de l'intégration, montre le modèle qui répond en ce moment. Ses attributs donnent sa version, le modèle choisi dans les options et l'état (en service, téléchargement ou chargement, échec).
+La carte « Informations sur le service », sur la page de l'intégration, montre le modèle qui répond en ce moment et sa version, par exemple « Complet fp32, modèle v1.0 ». Pendant un changement de version, elle garde l'ancien jusqu'à ce que le nouveau soit en service. Elle est vide tant qu'aucun modèle ne répond.
 
 ### Quelle version choisir
 

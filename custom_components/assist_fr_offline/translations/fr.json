@@ -44,45 +44,6 @@
       }
     }
   },
-  "entity": {
-    "sensor": {
-      "active_model": {
-        "name": "Modèle actif",
-        "state": {
-          "complet": "Complet fp32",
-          "complet-fp16": "Complet fp16",
-          "complet-int8": "Complet int8",
-          "petit": "Petit fp32",
-          "petit-fp16": "Petit fp16",
-          "petit-int8": "Petit int8"
-        },
-        "state_attributes": {
-          "version": {
-            "name": "Version"
-          },
-          "selected_model": {
-            "name": "Modèle choisi",
-            "state": {
-              "complet": "Complet fp32",
-              "complet-fp16": "Complet fp16",
-              "complet-int8": "Complet int8",
-              "petit": "Petit fp32",
-              "petit-fp16": "Petit fp16",
-              "petit-int8": "Petit int8"
-            }
-          },
-          "status": {
-            "name": "État",
-            "state": {
-              "ready": "En service",
-              "loading": "Téléchargement ou chargement",
-              "error": "Échec"
-            }
-          }
-        }
-      }
-    }
-  },
   "issues": {
     "model_unavailable": {
       "title": "Assist FR hors ligne : modèle indisponible",

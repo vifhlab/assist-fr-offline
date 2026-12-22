@@ -17,15 +17,16 @@ HF_URL = "https://huggingface.co/{repo}/resolve/{revision}/{file}"
 # Chaque fichier est vérifié par son empreinte SHA-256 après téléchargement et à chaque démarrage.
 # La révision est un commit précis du dépôt : une mise à jour du dépôt ne casse pas les versions déjà installées.
 #
-# « version » est le numéro publié sur Hugging Face (étiquette v1.0), affiché par le capteur « Modèle actif » : à changer
-# avec la révision.
+# « name » et « version » sont affichés sur la carte « Informations sur le service ». « version » est le numéro publié
+# sur Hugging Face (étiquette v1.0) : à changer avec la révision.
 #
 # « previous » (facultatif) : la version et les fichiers (« version », « files ») des modèles livrés par les versions
-# précédentes de l'intégration, du plus récent au plus ancien. Pendant une mise à jour, un modèle de cette liste reste en service tant que le nouveau n'est pas téléchargé
-# et vérifié. N'y mettre qu'un modèle essayé avec le code actuel : mêmes intentions, même format. Un modèle installé
-# qui n'est pas dans la liste n'est jamais utilisé.
+# précédentes de l'intégration, du plus récent au plus ancien. Pendant une mise à jour, un modèle de cette liste reste
+# en service tant que le nouveau n'est pas téléchargé et vérifié. N'y mettre qu'un modèle essayé avec le code actuel :
+# mêmes intentions, même format. Un modèle installé qui n'est pas dans la liste n'est jamais utilisé.
 MODELS: dict[str, dict] = {
     "complet": {
+        "name": "Complet fp32",
         "repo": "vifhlab/distilcamembert-ha-intents-fr",
         "revision": "41fa8ecdd27e20ac67970e8149e7dc572a6ddda8",
         "version": "1.0",
@@ -36,6 +37,7 @@ MODELS: dict[str, dict] = {
         },
     },
     "complet-fp16": {
+        "name": "Complet fp16",
         "repo": "vifhlab/distilcamembert-ha-intents-fr",
         "revision": "41fa8ecdd27e20ac67970e8149e7dc572a6ddda8",
         "version": "1.0",
@@ -46,6 +48,7 @@ MODELS: dict[str, dict] = {
         },
     },
     "complet-int8": {
+        "name": "Complet int8",
         "repo": "vifhlab/distilcamembert-ha-intents-fr-int8",
         "revision": "7a08eee7b0550f322d1a3b187c20bbe21840b11d",
         "version": "1.0",
@@ -56,6 +59,7 @@ MODELS: dict[str, dict] = {
         },
     },
     "petit": {
+        "name": "Petit fp32",
         "repo": "vifhlab/distilcamembert-ha-intents-fr-small",
         "revision": "9fbd8d1f1b9c17776421cb1451f847b1e610479f",
         "version": "1.0",
@@ -66,6 +70,7 @@ MODELS: dict[str, dict] = {
         },
     },
     "petit-fp16": {
+        "name": "Petit fp16",
         "repo": "vifhlab/distilcamembert-ha-intents-fr-small",
         "revision": "9fbd8d1f1b9c17776421cb1451f847b1e610479f",
         "version": "1.0",
@@ -76,6 +81,7 @@ MODELS: dict[str, dict] = {
         },
     },
     "petit-int8": {
+        "name": "Petit int8",
         "repo": "vifhlab/distilcamembert-ha-intents-fr-small-int8",
         "revision": "0587d8c12e4dd2b57758e480a5377c86822ebbb3",
         "version": "1.0",
