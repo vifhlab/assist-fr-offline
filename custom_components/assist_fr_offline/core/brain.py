@@ -117,6 +117,13 @@ def missing_words(text, intent, r, ents, reg, states):
     return [as_written(w, text) for w in unknown_words(text, ents, areas, extra)]
 
 
+def listing(names):
+    """Cinq noms au plus, en disant combien il en reste."""
+    names = list(names)
+    more = len(names) - 5
+    return ", ".join(names[:5]) + (f" ou {more} autre{'s' if more > 1 else ''}" if more > 0 else "")
+
+
 def not_found(words):
     return "Je n'ai pas trouvé " + ", ".join(f"« {w} »" for w in words[:3]) + "."
 
@@ -125,7 +132,7 @@ def finish(out, calls, ents, missing, reg, states):
     """Termine le plan : appels à faire, ou question si un mot de la phrase est resté sans réponse."""
     question = confirm_question(calls, reg, states)
     if missing:
-        names = ", ".join(e["name"] for e in ents[:5])
+        names = listing(e["name"] for e in ents)
         ask = question or (f"Tu veux dire {names} ?" if len(ents) == 1 else f"Précise : {names} ?")
         out.update(handled=True, ask=True, unknown=missing, reply=f"{not_found(missing)} {ask}")
         if len(ents) == 1:
@@ -249,7 +256,7 @@ class Brain:
             if len(sel) != 1:
                 out["reason"] = "scène ou script introuvable" if not sel else "plusieurs scènes possibles"
                 if len(sel) > 1:
-                    out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in sel[:5]) + " ?")
+                    out.update(handled=True, ask=True, reply="Précise : " + listing(e["name"] for e in sel) + " ?")
                 return out
             e = sel[0]
             out.update(handled=True, calls=[{"service": f"{e['domain']}.turn_on", "entity_id": e["entity_id"], "data": {}}],
@@ -267,7 +274,7 @@ class Brain:
             if len(ents) > 1 and missing:
                 return finish(out, [], ents, missing, reg, states)
             if len(ents) > 1 and not r["by_name"] and not (dom == "light" and (r["plural"] or r["areas"])):
-                out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in ents[:5]) + " ?")
+                out.update(handled=True, ask=True, reply="Précise : " + listing(e["name"] for e in ents) + " ?")
                 return out
             if intent == "set_color":
                 data = R.color_data(text)
@@ -341,7 +348,7 @@ class Brain:
         if len(ents) > 1 and not r["by_name"]:
             group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents)
             if not group_ok:
-                out.update(handled=True, ask=True, reply="Précise : " + ", ".join(label(e) for e in ents[:5]) + " ?")
+                out.update(handled=True, ask=True, reply="Précise : " + listing(label(e) for e in ents) + " ?")
                 return out
         if intent == "vacuum_start" and re.search(r"\b(base|accueil|dock|station|recharge|recharger)\b", norm(text)):
             intent = "vacuum_dock"

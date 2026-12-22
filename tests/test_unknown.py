@@ -115,3 +115,26 @@ def test_sensitive_question_names_the_action() -> None:
 )
 def test_sensitive_actions(text, intent, entity, question) -> None:
     assert plan(text, intent, entity)["confirm_question"] == question
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "expected"),
+    [
+        ("arme l'alarme de l'appartement", "alarm_arm", ["alarm_control_panel.a"]),
+        ("arme l'alarme appartement pour la nuit", "alarm_arm", ["alarm_control_panel.a"]),
+        ("désactive l'alarme du jardin code 1234", "alarm_disarm", ["alarm_control_panel.j"]),
+        ("arme alarmo jardin", "alarm_arm", ["alarm_control_panel.j"]),
+        ("arme l'alarme", "alarm_arm", []),
+        ("arme l'alarme du grenier", "alarm_arm", []),
+    ],
+)
+def test_alarm_panel_named_in_the_sentence(text, intent, expected) -> None:
+    out = plan(text, intent, ent("alarm_control_panel.a", "Alarmo Appartement"), ent("alarm_control_panel.j", "Alarmo Jardin"))
+    assert [c["entity_id"] for c in out.get("calls", [])] == expected, out
+    if not expected:
+        assert out["reply"] == "Précise : Alarmo Appartement, Alarmo Jardin ?"
+
+
+def test_long_list_says_how_many_are_left() -> None:
+    out = plan("allume la lampe du grenier", "turn_on", *[ent(f"light.l{i}", f"Lampe {i}") for i in range(7)])
+    assert out["reply"].endswith("Lampe 4 ou 2 autres ?")

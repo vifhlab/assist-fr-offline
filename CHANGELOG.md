@@ -4,6 +4,11 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Corrigé
+
+- Avec plusieurs alarmes, « arme l'alarme de l'appartement » trouve l'alarme « Alarmo Appartement » au lieu de demander laquelle.
+- Quand une question propose plus de cinq appareils, elle dit combien il en reste (« ou 2 autres »).
+
 ## [0.5.0-beta.1] - 2026-12-22
 
 ### Changement de comportement

@@ -416,6 +416,15 @@ STATE_ARM = {"armed_away": "absence", "armed_home": "présence", "armed_night": 
              "armed_custom_bypass": "personnalisé"}
 
 
+def alarm_named(text, panels, reg, states):
+    """Centrales nommées dans la phrase, sans compter les mots de la commande : « arme l'alarme de l'appartement pour la nuit »."""
+    names = {t for e in panels for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)}
+    command = (r"alarmes?|alarmo|(des)?arme[rsz]?|(des)?active[rsz]?|enclenche[rz]?|mets|mettre|coupe[rz]?|arrete[rz]?|enleve[rz]?|pour|mode|code|\d+|"
+               + "|".join(m[0] for m in ARM_MODES))
+    words = [t for t in tokens(text) if not re.fullmatch(command, t) or (t in names and t not in ("alarme", "alarmes", "alarmo"))]
+    return match_named(" ".join(words), panels, reg, states)
+
+
 def alarm_plan(text, intent, reg, states, out):
     """Armer / désarmer une centrale d'alarme exposée à Assist.
 
@@ -439,7 +448,7 @@ def alarm_plan(text, intent, reg, states, out):
     if not exp:
         out.update(handled=True, reply="Aucune alarme exposée à Assist.")
         return out
-    sel = exp if len(exp) == 1 else match_named(text, exp, reg, states)
+    sel = exp if len(exp) == 1 else alarm_named(text, exp, reg, states)
     if len(sel) != 1:
         out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in (sel or exp)[:5]) + " ?")
         return out
