@@ -17,8 +17,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  versions:
+    name: Versions de Home Assistant à tester
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      liste: ${{ steps.choix.outputs.liste }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Le choix est expliqué au début du script.
+      - name: Choisir les versions
+        id: choix
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/pypi.json" https://pypi.org/pypi/pytest-homeassistant/json
+          liste="$(python3 .github/scripts/versions_ha.py "$GITHUB_EVENT_NAME" < "$RUNNER_TEMP/pypi.json")"
+          echo "$liste"
+          echo "liste=$liste" >> "$GITHUB_OUTPUT"
+
   pytest:
     name: pytest (Home Assistant ${{ matrix.homeassistant }})
+    needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -26,13 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # La plus ancienne version acceptée (celle de hacs.json) et la version courante,
-        # qui est celle de pytest-homeassistant dans requirements_test.txt. La nuit, et quand les tests sont
-        # lancés à la main : « derniere », la dernière version stable, et « beta », la bêta en cours.
-        homeassistant: >-
-          ${{ fromJSON(github.event_name == 'schedule' && '["derniere", "beta"]'
-          || github.event_name == 'workflow_dispatch' && '["2026.11.0", "courante", "derniere", "beta"]'
-          || '["2026.11.0", "courante"]') }}
+        include: ${{ fromJSON(needs.versions.outputs.liste) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,38 +56,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - name: Choisir la version de Home Assistant
-        id: ha
-        env:
-          HA_VERSION: ${{ matrix.homeassistant }}
-        run: |
-          version="$HA_VERSION"
-          case "$version" in
-            courante)
-              version="$(sed -n 's/^pytest-homeassistant==//p' requirements_test.txt)" ;;
-            derniere | beta)
-              curl -fsSL --retry 3 -o "$RUNNER_TEMP/pypi.json" https://pypi.org/pypi/pytest-homeassistant/json
-              version="$(python .github/scripts/version_ha.py "$version" < "$RUNNER_TEMP/pypi.json")" ;;
-          esac
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ -n "$version" ]; then
-            echo "::notice::Home Assistant $version"
-          else
-            echo "::notice::Pas de bêta en cours, rien à tester"
-          fi
       # Le greffon de test installe la version de Home Assistant qui porte son numéro. Les autres dépendances
       # de Home Assistant ne sont figées que par le fichier de contraintes de cette même version.
       - name: Installer Home Assistant et les outils de test
-        if: steps.ha.outputs.version != ''
         env:
-          HA_VERSION: ${{ steps.ha.outputs.version }}
+          HA_VERSION: ${{ matrix.version }}
         run: |
+          echo "::notice::Home Assistant $HA_VERSION"
           sed "s/^pytest-homeassistant==.*/pytest-homeassistant==$HA_VERSION/" requirements_test.txt > "$RUNNER_TEMP/requirements.txt"
           pip install -r "$RUNNER_TEMP/requirements.txt" \
             -c "https://raw.githubusercontent.com/home-assistant/core/$HA_VERSION/homeassistant/package_constraints.txt"
       - name: Contrôler le code (ruff)
-        if: steps.ha.outputs.version != ''
         run: ruff check .
       - name: Lancer les tests
-        if: steps.ha.outputs.version != ''
         run: pytest -q
