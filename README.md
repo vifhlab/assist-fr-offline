@@ -25,7 +25,7 @@ Elle ajoute deux choses à Home Assistant :
 - un **agent de conversation** (« Assist FR hors ligne »), à choisir dans un assistant vocal ou textuel d'Assist ;
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation.
 
-> Version 0.4.4-beta.1 (version d'essai). À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.4.4. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
