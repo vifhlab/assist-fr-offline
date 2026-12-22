@@ -25,6 +25,7 @@
   "options": {
     "step": {
       "init": {
+        "description": "{link}Download the log of missed phrases ({count}){end_link}\n\nThe link is valid for ten minutes. The file contains phrases spoken or typed in your home: read it before sharing it.",
         "data": {
           "model": "Model",
           "threshold": "Minimum confidence to act",

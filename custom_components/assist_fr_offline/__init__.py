@@ -42,6 +42,7 @@ from .const import (
 )
 from .core.brain import Brain
 from .download import DownloadError, ModelError, async_ensure_model, model_dir, remove_other_models
+from .http import MissedPhrasesView
 from .missed import MissedLog
 from .snapshot import HassIO, build_snapshot
 
@@ -261,6 +262,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             await runtime.missed.async_clear()
         return {"enabled": runtime.log_missed, "count": len(phrases), "phrases": phrases}
 
+    hass.http.register_view(MissedPhrasesView())
     hass.services.async_register(DOMAIN, SERVICE_MISSED, missed_phrases, schema=MISSED_SCHEMA, supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, SERVICE_PROCESS, process, schema=PROCESS_SCHEMA, supports_response=SupportsResponse.ONLY)
     return True

@@ -25,6 +25,7 @@
   "options": {
     "step": {
       "init": {
+        "description": "{link}Télécharger le journal des phrases ratées ({count}){end_link}\n\nLe lien est valable dix minutes. Le fichier contient des phrases dites ou écrites chez toi : relis-le avant de le partager.",
         "data": {
           "model": "Modèle",
           "threshold": "Confiance minimale pour agir",

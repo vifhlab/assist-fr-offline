@@ -23,6 +23,9 @@ from .const import (
     UNSET_LOG_MISSED,
 )
 
+from .http import async_download_link
+from .missed import MissedLog
+
 
 def _placeholders() -> dict[str, str]:
     """Version des modèles proposés, écrite sous le menu. S'il y en a plusieurs, elles sont toutes citées."""
@@ -67,6 +70,7 @@ class AssistFrOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         o = self.config_entry.options
+        count = len(await MissedLog(self.hass).async_list())
         return self.async_show_form(
             step_id="init",
             data_schema=_schema(
@@ -75,5 +79,11 @@ class AssistFrOptionsFlow(OptionsFlow):
                 o.get(CONF_CONFIRM, DEFAULT_CONFIRM),
                 o.get(CONF_LOG_MISSED, UNSET_LOG_MISSED),
             ),
-            description_placeholders=_placeholders(),
+            description_placeholders={
+                **_placeholders(),
+                "count": str(count),
+                # En HTML et non en Markdown : sans « target », Home Assistant prend le lien pour une de ses pages
+                "link": f'<a href="{async_download_link(self.hass)}" target="_blank">',
+                "end_link": "</a>",
+            },
         )

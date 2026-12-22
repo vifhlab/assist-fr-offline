@@ -197,7 +197,11 @@ Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allum
 
 Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
 
-Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases refusées, avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes. Pour le lire, puis l'effacer :
+Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases refusées, avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes.
+
+Pour le télécharger, ouvrir les options de l'intégration : le lien est en haut, réservé aux administrateurs et valable dix minutes. Ce fichier est séparé des diagnostics exprès, car il contient des phrases dites ou écrites dans la maison. Le relire avant de le partager, et ne pas le joindre tel quel à un ticket GitHub, qui est public.
+
+Pour le lire dans une automatisation, ou l'effacer :
 
 ```yaml
 action: assist_fr_offline.missed_phrases

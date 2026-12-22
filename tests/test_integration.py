@@ -111,4 +111,4 @@ async def test_options_show_model_version(hass: HomeAssistant, monkeypatch) -> N
     entry.add_to_hass(hass)
     monkeypatch.setitem(MODELS["petit"], "version", "1.1")
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["description_placeholders"] == {"version": "1.0, 1.1"}
+    assert result["description_placeholders"]["version"] == "1.0, 1.1"

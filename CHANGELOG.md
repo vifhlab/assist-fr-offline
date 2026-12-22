@@ -6,6 +6,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [0.5.0-beta.3] - 2026-12-22
 
+### Ajouté
+
+- Lien pour télécharger le journal des phrases ratées, en haut des options de l'intégration. Le fichier est séparé des diagnostics, pour ne pas joindre ces phrases à un ticket public sans y penser.
+
 ### Modifié
 
 - Le choix entre plusieurs alarmes ne se fonde plus que sur les noms donnés dans Home Assistant, sans liste de mots.

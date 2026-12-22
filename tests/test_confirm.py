@@ -1,4 +1,6 @@
 """Confirmation des actions sensibles et journal des phrases ratées, dans Home Assistant."""
+import re
+
 import pytest
 from pytest_homeassistant.common import async_mock_service
 
@@ -136,3 +138,23 @@ async def test_options_form(hass: HomeAssistant, setup) -> None:  # noqa: F811
     form = await hass.config_entries.options.async_init(entry.entry_id)
     done = await hass.config_entries.options.async_configure(form["flow_id"], {"model": "complet", "threshold": 0.85, "log_missed": True})
     assert done["data"] == {"model": "complet", "threshold": 0.85, "confirm_sensitive": True, "log_missed": True}
+
+
+async def test_download_from_the_options(hass: HomeAssistant, portail, hass_client_no_auth, hass_client, hass_admin_user) -> None:
+    entry = await _options(hass, log_missed=True)
+    await _talk(hass, "raconte une blague à l'étage")
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    placeholders = form["description_placeholders"]
+    assert placeholders["count"] == "1"
+    link = re.search(r'href="([^"]+)" target="_blank"', placeholders["link"])[1]
+    path = link.split("?")[0]
+    anonymous = await hass_client_no_auth()
+    assert (await anonymous.get(path)).status == 401
+    assert (await anonymous.get(link + "x")).status == 401
+    client = await hass_client()
+    response = await client.get(path)
+    assert response.status == 200
+    assert response.headers["Content-Disposition"].startswith('attachment; filename="phrases_ratees_')
+    assert [p["text"] for p in (await response.json())["phrases"]] == ["raconte une blague à l'étage"]
+    hass_admin_user.groups = []
+    assert (await client.get(path)).status == 403
