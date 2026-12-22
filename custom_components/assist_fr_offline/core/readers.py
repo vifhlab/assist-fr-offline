@@ -418,10 +418,11 @@ STATE_ARM = {"armed_away": "absence", "armed_home": "présence", "armed_night": 
 
 def alarm_named(text, panels, reg, states):
     """Centrales nommées dans la phrase, sans compter les mots de la commande : « arme l'alarme de l'appartement pour la nuit »."""
-    names = {t for e in panels for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)}
-    command = (r"alarmes?|alarmo|(des)?arme[rsz]?|(des)?active[rsz]?|enclenche[rz]?|mets|mettre|coupe[rz]?|arrete[rz]?|enleve[rz]?|pour|mode|code|\d+|"
+    named = [{t for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)} for e in panels]
+    names, shared = set.union(*named), set.intersection(*named)  # un mot commun à toutes les centrales n'en désigne aucune
+    command = (r"alarmes?|(des)?arme[rsz]?|(des)?active[rsz]?|enclenche[rz]?|mets|mettre|coupe[rz]?|arrete[rz]?|enleve[rz]?|pour|mode|code|\d+|"
                + "|".join(m[0] for m in ARM_MODES))
-    words = [t for t in tokens(text) if not re.fullmatch(command, t) or (t in names and t not in ("alarme", "alarmes", "alarmo"))]
+    words = [t for t in tokens(text) if t not in shared and (t in names or not re.fullmatch(command, t))]
     return match_named(" ".join(words), panels, reg, states)
 
 

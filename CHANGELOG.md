@@ -8,7 +8,7 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ### Corrigé
 
-- Avec plusieurs alarmes, il était impossible de donner le code : « désarme alarmo appartement 1234 » redemandait toujours laquelle. « arme l'alarme de l'appartement » est aussi compris.
+- Avec plusieurs alarmes, il était impossible de donner le code : « désarme l'alarme du jardin 1234 » redemandait toujours laquelle.
 - « ouvre le portail », sans portail exposé, dit qu'il est introuvable. Avant, un volet pouvait être proposé, ou même ouvert s'il était seul.
 - Quand une question propose plus de cinq appareils, elle dit combien il en reste (« ou 2 autres »).
 

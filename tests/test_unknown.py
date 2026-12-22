@@ -123,21 +123,27 @@ def test_sensitive_actions(text, intent, entity, question) -> None:
 @pytest.mark.parametrize(
     ("text", "intent", "expected"),
     [
-        ("arme l'alarme de l'appartement", "alarm_arm", ["alarm_control_panel.a"]),
-        ("arme l'alarme appartement pour la nuit", "alarm_arm", ["alarm_control_panel.a"]),
+        ("arme l'alarme de l'étage", "alarm_arm", ["alarm_control_panel.a"]),
+        ("arme l'alarme étage pour la nuit", "alarm_arm", ["alarm_control_panel.a"]),
         ("désactive l'alarme du jardin code 1234", "alarm_disarm", ["alarm_control_panel.j"]),
-        ("arme alarmo jardin", "alarm_arm", ["alarm_control_panel.j"]),
-        ("désarme alarmo appartement 0000", "alarm_disarm", ["alarm_control_panel.a"]),
-        ("arme alarmo appartement absence 1234", "alarm_arm", ["alarm_control_panel.a"]),
+        ("arme centrale jardin", "alarm_arm", ["alarm_control_panel.j"]),
+        ("désarme centrale étage 0000", "alarm_disarm", ["alarm_control_panel.a"]),
+        ("arme centrale étage absence 1234", "alarm_arm", ["alarm_control_panel.a"]),
         ("arme l'alarme", "alarm_arm", []),
         ("arme l'alarme du grenier", "alarm_arm", []),
     ],
 )
 def test_alarm_panel_named_in_the_sentence(text, intent, expected) -> None:
-    out = plan(text, intent, ent("alarm_control_panel.a", "Alarmo Appartement"), ent("alarm_control_panel.j", "Alarmo Jardin"))
+    out = plan(text, intent, ent("alarm_control_panel.a", "Centrale Étage"), ent("alarm_control_panel.j", "Centrale Jardin"))
     assert [c["entity_id"] for c in out.get("calls", [])] == expected, out
     if not expected:
-        assert out["reply"] == "Précise : Alarmo Appartement, Alarmo Jardin ?"
+        assert out["reply"] == "Précise : Centrale Étage, Centrale Jardin ?"
+
+
+def test_alarm_panel_with_a_single_word_name() -> None:
+    panels = [ent("alarm_control_panel.a", "Alarme"), ent("alarm_control_panel.j", "Jardin")]
+    assert [c["entity_id"] for c in plan("arme l'alarme", "alarm_arm", *panels)["calls"]] == ["alarm_control_panel.a"]
+    assert [c["entity_id"] for c in plan("arme jardin alarme", "alarm_arm", panels[1], ent("alarm_control_panel.m", "Maison"))["calls"]] == ["alarm_control_panel.j"]
 
 
 def test_long_list_says_how_many_are_left() -> None:
