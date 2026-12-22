@@ -4,6 +4,12 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.4.1] - 2026-12-22
+
+### Corrigé
+
+- Téléchargement du modèle : les dépôts Hugging Face ont été recréés, les révisions épinglées pointent maintenant vers les nouveaux commits. Les fichiers et leurs empreintes SHA-256 ne changent pas. Avec la version 0.4.0, le téléchargement échoue (le modèle déjà téléchargé continue de marcher).
+
 ## [0.4.0] - 2026-12-21
 
 Première version sous forme d'intégration. Essayée sur Home Assistant OS avec Home Assistant 2026.12.3 (amd64) et le modèle complet allégé en int8.
@@ -16,5 +22,6 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.0...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.1...HEAD
+[0.4.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/vifhlab/assist-fr-offline/releases/tag/0.4.0

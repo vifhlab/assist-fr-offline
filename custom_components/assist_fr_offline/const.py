@@ -18,7 +18,7 @@ HF_URL = "https://huggingface.co/{repo}/resolve/{revision}/{file}"
 MODELS: dict[str, dict] = {
     "complet": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr",
-        "revision": "c04bbc4f68f55d5bb8b4352b4bc88dabd6d919ee",
+        "revision": "41fa8ecdd27e20ac67970e8149e7dc572a6ddda8",
         "files": {
             "config.json": "565d05abd57e20796d0abd2751c43f396adf756a575c25c0577b0c575d36283d",
             "tokenizer.json": "ec525301376d0e59e754490aa049d0f769cc1513508b3ab0c959eb63a63eb6bb",
@@ -27,7 +27,7 @@ MODELS: dict[str, dict] = {
     },
     "petit": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr-small",
-        "revision": "bcafac614ff2580a51d7a2c421be505928fda222",
+        "revision": "9fbd8d1f1b9c17776421cb1451f847b1e610479f",
         "files": {
             "config.json": "9ff8c96021c5e399850fca60664b9619f5a96011df1348118100e273d2d9d414",
             "tokenizer.json": "ec525301376d0e59e754490aa049d0f769cc1513508b3ab0c959eb63a63eb6bb",
@@ -36,7 +36,7 @@ MODELS: dict[str, dict] = {
     },
     "complet-fp16": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr",
-        "revision": "c04bbc4f68f55d5bb8b4352b4bc88dabd6d919ee",
+        "revision": "41fa8ecdd27e20ac67970e8149e7dc572a6ddda8",
         "files": {
             "config.json": "565d05abd57e20796d0abd2751c43f396adf756a575c25c0577b0c575d36283d",
             "tokenizer.json": "ec525301376d0e59e754490aa049d0f769cc1513508b3ab0c959eb63a63eb6bb",
@@ -45,7 +45,7 @@ MODELS: dict[str, dict] = {
     },
     "petit-fp16": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr-small",
-        "revision": "bcafac614ff2580a51d7a2c421be505928fda222",
+        "revision": "9fbd8d1f1b9c17776421cb1451f847b1e610479f",
         "files": {
             "config.json": "9ff8c96021c5e399850fca60664b9619f5a96011df1348118100e273d2d9d414",
             "tokenizer.json": "ec525301376d0e59e754490aa049d0f769cc1513508b3ab0c959eb63a63eb6bb",
@@ -54,7 +54,7 @@ MODELS: dict[str, dict] = {
     },
     "complet-int8": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr-int8",
-        "revision": "8b819eaa8b429da31262f191ed4c2c74171818a9",
+        "revision": "7a08eee7b0550f322d1a3b187c20bbe21840b11d",
         "files": {
             "config.json": "565d05abd57e20796d0abd2751c43f396adf756a575c25c0577b0c575d36283d",
             "tokenizer.json": "30e316d6bcd1ab9727c7d43c30c953a684151c06c576a11964c5af5852415832",
@@ -63,7 +63,7 @@ MODELS: dict[str, dict] = {
     },
     "petit-int8": {
         "repo": "vifhlab/distilcamembert-ha-intents-fr-small-int8",
-        "revision": "5079b4b132cb456529b3636f85f063378973378a",
+        "revision": "0587d8c12e4dd2b57758e480a5377c86822ebbb3",
         "files": {
             "config.json": "9ff8c96021c5e399850fca60664b9619f5a96011df1348118100e273d2d9d414",
             "tokenizer.json": "30e316d6bcd1ab9727c7d43c30c953a684151c06c576a11964c5af5852415832",
