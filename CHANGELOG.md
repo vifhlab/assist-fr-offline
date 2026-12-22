@@ -4,6 +4,8 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.0-beta.5] - 2026-12-22
+
 ### Modifié
 
 - Les diagnostics indiquent si la confirmation et le journal sont activés, et combien de phrases le journal contient, jamais les phrases.
@@ -92,7 +94,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.4...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.5...HEAD
+[0.5.0-beta.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.4...0.5.0-beta.5
 [0.5.0-beta.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.3...0.5.0-beta.4
 [0.5.0-beta.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.2...0.5.0-beta.3
 [0.5.0-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.1...0.5.0-beta.2
