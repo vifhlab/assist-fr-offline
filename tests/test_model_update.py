@@ -14,6 +14,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from custom_components.assist_fr_offline import const, download, engine
+from custom_components.assist_fr_offline.diagnostics import async_get_config_entry_diagnostics
 
 DOMAIN = const.DOMAIN
 OLD = {"config.json": b"ancien", "tokenizer.json": b"commun", "model.safetensors": b"\x00" * 1000}
@@ -329,7 +330,21 @@ async def test_card_shows_integration_version(hass, aioclient_mock, switching):
     entry = await _start(hass)
     manifest = json.loads((Path(const.__file__).parent / "manifest.json").read_text())
     [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
-    assert device.sw_version == manifest["version"]
+    assert (device.manufacturer, device.sw_version) == ("vifhlab", manifest["version"])
+
+
+async def test_diagnostics(hass, aioclient_mock, installed):
+    """Le modèle qui répond encore et la dernière erreur, sans chemin personnel."""
+    _serve(aioclient_mock, model={"status": 503})
+    entry = await _start(hass)
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    assert data["selected_model"] == "complet"
+    assert data["active_model"] == {"model": "complet", "version": "1.0", "revision": None}
+    assert (data["threshold"], data["loading"], data["retry_scheduled"]) == (0.85, False, True)
+    assert "503" in data["last_error"]
+    entry.runtime_data.error = f"Permission denied: '{hass.config.config_dir}/.cache/x'"
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    assert data["last_error"] == "Permission denied: '<config>/.cache/x'"
 
 
 async def test_card_is_cleared_without_model(hass, aioclient_mock, switching):

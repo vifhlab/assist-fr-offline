@@ -10,8 +10,9 @@ Version d'essai : la version stable reste la 0.4.3.
 
 ### Ajouté
 
-- La carte « Informations sur le service » montre le modèle qui répond en ce moment et sa version, par exemple « Modèle actif : Complet fp32 (version 1.0) », ainsi que la version de l'intégration.
+- La carte « Informations sur le service » montre le modèle qui répond en ce moment et sa version, par exemple « Modèle actif : Complet fp32 (version 1.0) », ainsi que l'auteur et la version de l'intégration.
 - La version des modèles est indiquée sous le menu de choix, à l'installation et dans les options.
+- Diagnostics téléchargeables depuis la page de l'intégration, à joindre à un ticket : versions, modèle choisi, modèle qui répond, seuil et dernière erreur de chargement, sans phrase ni nom d'appareil.
 
 ## [0.4.3] - 2026-12-22
 

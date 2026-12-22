@@ -64,6 +64,14 @@ body:
         - Petit fp16
         - Petit int8
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        À partir de la version 0.4.4 : « Télécharger les diagnostics » sur la carte « Informations sur le service », puis glisser
+        le fichier ici. Il ne contient ni phrase, ni nom d'appareil, mais Home Assistant y ajoute votre fuseau horaire et la liste de vos intégrations
+        personnalisées.
+  - type: textarea
     id: journal
     attributes:
       label: Journal

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "assist_fr_offline"
+MANUFACTURER = "vifhlab"
 
 CONF_MODEL = "model"
 CONF_THRESHOLD = "threshold"

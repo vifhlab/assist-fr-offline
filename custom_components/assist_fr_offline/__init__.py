@@ -28,6 +28,7 @@ from .const import (
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
     DOMAIN,
+    MANUFACTURER,
     MAX_TOKENS,
     MODELS,
     RETRY_DELAY,
@@ -62,6 +63,7 @@ class Runtime:
     entry: ConfigEntry
     version: str  # celle de l'intégration, lue dans manifest.json
     brain: Brain | None = None
+    active: dict[str, str | None] | None = None  # modèle qui répond en ce moment, pour les diagnostics
     error: str | None = None
     cancel_retry: CALLBACK_TYPE | None = None
     requested: str | None = None  # modèle en service ou en cours de chargement
@@ -132,6 +134,7 @@ class Runtime:
             identifiers={(DOMAIN, self.entry.entry_id)},
             name=self.entry.title,
             entry_type=dr.DeviceEntryType.SERVICE,
+            manufacturer=MANUFACTURER,
             model=text,
             sw_version=self.version,  # affichée « Version … » par Home Assistant
         )
@@ -143,6 +146,7 @@ class Runtime:
         weights = next(name for name in spec["files"] if name.endswith((".safetensors", ".onnx")))
         classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
         self.brain = Brain(classifier)
+        self.active = {"model": directory.name, "version": spec["version"], "revision": spec.get("revision")}
         self.async_show_model(f"Modèle actif : {MODELS[directory.name]['name']} (version {spec['version']})")
         _LOGGER.info("Modèle « %s » chargé (%d intentions)", directory.name, len(classifier.labels))
 
