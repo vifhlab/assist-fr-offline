@@ -64,8 +64,10 @@ jobs:
         run: |
           echo "::notice::Home Assistant $HA_VERSION"
           sed "s/^pytest-homeassistant==.*/pytest-homeassistant==$HA_VERSION/" requirements_test.txt > "$RUNNER_TEMP/requirements.txt"
-          pip install -r "$RUNNER_TEMP/requirements.txt" \
-            -c "https://raw.githubusercontent.com/home-assistant/core/$HA_VERSION/homeassistant/package_constraints.txt"
+          # Téléchargé à part : curl réessaie quand GitHub refuse un moment (429), pip non.
+          curl -fsSL --retry 6 --retry-max-time 180 -o "$RUNNER_TEMP/constraints.txt" \
+            "https://raw.githubusercontent.com/home-assistant/core/$HA_VERSION/homeassistant/package_constraints.txt"
+          pip install -r "$RUNNER_TEMP/requirements.txt" -c "$RUNNER_TEMP/constraints.txt"
       - name: Contrôler le code (ruff)
         run: ruff check .
       - name: Lancer les tests
