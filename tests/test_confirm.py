@@ -161,7 +161,7 @@ async def test_download_from_the_options(hass: HomeAssistant, portail, hass_clie
     assert (await client.get(path)).status == 403
 
 
-async def test_missed_phrases_action_is_for_administrators(hass, setup, hass_admin_user, hass_read_only_user) -> None:
+async def test_missed_phrases_action_is_for_administrators(hass, setup, hass_admin_user, hass_read_only_user) -> None:  # noqa: F811
     """Le journal contient des phrases de la maison : un compte ordinaire ne peut ni le lire, ni l'effacer."""
     call = {"blocking": True, "return_response": True}
     with pytest.raises(Unauthorized):
