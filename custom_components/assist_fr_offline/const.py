@@ -11,7 +11,10 @@ CONF_LOG_MISSED = "log_missed"
 DEFAULT_MODEL = "complet"
 DEFAULT_THRESHOLD = 0.85
 DEFAULT_CONFIRM = True
-DEFAULT_LOG_MISSED = False
+# Case cochée à l'installation. Sans choix enregistré (installation d'avant la 0.5.0), le journal reste éteint :
+# personne n'est enregistré sans avoir vu la case.
+DEFAULT_LOG_MISSED = True
+UNSET_LOG_MISSED = False
 CONFIRM_DELAY = 60  # secondes pour répondre « oui » à une demande de confirmation
 MAX_MISSED = 500  # phrases gardées dans le journal des phrases ratées
 MAX_TOKENS = 64

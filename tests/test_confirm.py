@@ -98,7 +98,7 @@ async def test_suggestion_runs_after_yes(hass: HomeAssistant, portail) -> None:
     assert plan["executed"] is False and len(lights) == 1
 
 
-async def test_missed_log_is_off_by_default(hass: HomeAssistant, portail, hass_storage) -> None:
+async def test_missed_log_stays_off_on_an_older_install(hass: HomeAssistant, portail, hass_storage) -> None:
     await _talk(hass, "raconte une blague")
     assert await _missed(hass) == {"enabled": False, "count": 0, "phrases": []}
     assert f"{DOMAIN}.missed_phrases" not in hass_storage

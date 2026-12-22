@@ -1,4 +1,4 @@
-"""Journal local des phrases ratées, désactivé par défaut.
+"""Journal local des phrases ratées, à activer ou non dès l'installation.
 
 Il sert à savoir ce que l'intégration n'a pas compris. Il reste dans le dossier `.storage` de Home Assistant (donc aussi
 dans ses sauvegardes), n'est jamais envoyé, et ne garde que les phrases les plus récentes.

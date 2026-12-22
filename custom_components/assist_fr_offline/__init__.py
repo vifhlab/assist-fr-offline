@@ -29,7 +29,6 @@ from .const import (
     CONF_MODEL,
     CONF_THRESHOLD,
     DEFAULT_CONFIRM,
-    DEFAULT_LOG_MISSED,
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
     DOMAIN,
@@ -39,6 +38,7 @@ from .const import (
     RETRY_DELAY,
     SERVICE_MISSED,
     SERVICE_PROCESS,
+    UNSET_LOG_MISSED,
 )
 from .core.brain import Brain
 from .download import DownloadError, ModelError, async_ensure_model, model_dir, remove_other_models
@@ -95,7 +95,7 @@ class Runtime:
 
     @property
     def log_missed(self) -> bool:
-        return bool(self.entry.options.get(CONF_LOG_MISSED, DEFAULT_LOG_MISSED))
+        return bool(self.entry.options.get(CONF_LOG_MISSED, UNSET_LOG_MISSED))
 
     @property
     def model(self) -> str:

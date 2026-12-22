@@ -75,19 +75,19 @@ Copier le dossier `custom_components/assist_fr_offline` dans le dossier `custom_
 
 [![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
-Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Deux réglages :
+Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Trois réglages :
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
+| Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
-Deux autres réglages se trouvent ensuite dans les options de l'intégration :
+Ces réglages se changent ensuite dans les options de l'intégration, avec un de plus :
 
 | Option | Valeur par défaut | Rôle |
 | --- | --- | --- |
 | Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
-| Garder un journal des phrases ratées | Désactivé | Note sur la machine les phrases non comprises (voir [Vie privée](#vie-privée)) |
 
 Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne » comme agent de conversation d'un assistant.
 
@@ -198,9 +198,9 @@ Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allum
 
 ## Vie privée
 
-Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. Aucune n'est enregistrée non plus, sauf si le journal des phrases ratées est activé ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
+Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
 
-Le journal des phrases ratées, désactivé par défaut, aide à savoir ce qui n'a pas été compris. Il garde les 500 dernières phrases refusées, avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes. Pour le lire, puis l'effacer :
+Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases refusées, avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes. Pour le lire, puis l'effacer :
 
 ```yaml
 action: assist_fr_offline.missed_phrases

@@ -20,6 +20,7 @@ from .const import (
     DEFAULT_THRESHOLD,
     DOMAIN,
     MODELS,
+    UNSET_LOG_MISSED,
 )
 
 
@@ -48,7 +49,11 @@ class AssistFrConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             return self.async_create_entry(title="Assist FR hors ligne", data={}, options=user_input)
         return self.async_show_form(
-            step_id="user", data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD), description_placeholders=_placeholders()
+            step_id="user",
+            data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD).extend(
+                {vol.Required(CONF_LOG_MISSED, default=DEFAULT_LOG_MISSED): selector.BooleanSelector()}
+            ),
+            description_placeholders=_placeholders(),
         )
 
     @staticmethod
@@ -67,7 +72,7 @@ class AssistFrOptionsFlow(OptionsFlow):
             data_schema=_schema(o.get(CONF_MODEL, DEFAULT_MODEL), o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)).extend(
                 {
                     vol.Required(CONF_CONFIRM, default=o.get(CONF_CONFIRM, DEFAULT_CONFIRM)): selector.BooleanSelector(),
-                    vol.Required(CONF_LOG_MISSED, default=o.get(CONF_LOG_MISSED, DEFAULT_LOG_MISSED)): selector.BooleanSelector(),
+                    vol.Required(CONF_LOG_MISSED, default=o.get(CONF_LOG_MISSED, UNSET_LOG_MISSED)): selector.BooleanSelector(),
                 }
             ),
             description_placeholders=_placeholders(),

@@ -101,7 +101,7 @@ async def test_config_flow(hass: HomeAssistant, fake_model) -> None:
     assert result["description_placeholders"] == {"version": "1.0"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"model": "petit", "threshold": 0.9})
     assert result["type"] == "create_entry"
-    assert result["options"] == {"model": "petit", "threshold": 0.9}
+    assert result["options"] == {"model": "petit", "threshold": 0.9, "log_missed": True}
 
 
 async def test_options_show_model_version(hass: HomeAssistant, monkeypatch) -> None:
