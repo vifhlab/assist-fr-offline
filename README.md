@@ -16,6 +16,10 @@ Elle ajoute deux choses à Home Assistant :
 
 > Version 0.4.0, la première. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
+## Soutenir le projet
+
+Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
+
 ## Ce qu'elle sait faire
 
 53 intentions, toutes en français :
@@ -182,7 +186,3 @@ Code sous licence MIT, © 2026 vifhlab.
 - Données et scripts d'entraînement : [vifhlab/ha-intents-fr](https://huggingface.co/datasets/vifhlab/ha-intents-fr).
 
 Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
-
-## Soutenir le projet
-
-Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
