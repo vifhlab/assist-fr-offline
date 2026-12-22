@@ -131,6 +131,7 @@ def test_sensitive_actions(text, intent, entity, question) -> None:
         ("arme centrale étage absence 1234", "alarm_arm", ["alarm_control_panel.a"]),
         ("arme l'alarme", "alarm_arm", []),
         ("arme l'alarme du grenier", "alarm_arm", []),
+        ("arme les alarmes étage et jardin", "alarm_arm", []),
     ],
 )
 def test_alarm_panel_named_in_the_sentence(text, intent, expected) -> None:

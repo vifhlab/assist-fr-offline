@@ -6,7 +6,7 @@ Aucune donnée personnelle : tout vient du registre et des états de Home Assist
 import re
 from datetime import datetime, timedelta, timezone
 
-from .resolver import STOP, find_areas, norm, number, tok_match, tokens
+from .resolver import phrase_score, STOP, find_areas, norm, number, tok_match, tokens
 
 READ_STOP = STOP | set("""quel quelle quels quelles combien niveau valeur pourcentage taux donne dis moi montre affiche
  c est ca y a t il elle ils elles on actuel actuelle actuellement maintenant en ce moment etat statut svp stp mon ma mes notre nos
@@ -416,14 +416,17 @@ STATE_ARM = {"armed_away": "absence", "armed_home": "présence", "armed_night": 
              "armed_custom_bypass": "personnalisé"}
 
 
-def alarm_named(text, panels, reg, states):
-    """Centrales nommées dans la phrase, sans compter les mots de la commande : « arme l'alarme de l'appartement pour la nuit »."""
-    named = [{t for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)} for e in panels]
-    names, shared = set.union(*named), set.intersection(*named)  # un mot commun à toutes les centrales n'en désigne aucune
-    command = (r"alarmes?|(des)?arme[rsz]?|(des)?active[rsz]?|enclenche[rz]?|mets|mettre|coupe[rz]?|arrete[rz]?|enleve[rz]?|pour|mode|code|\d+|"
-               + "|".join(m[0] for m in ARM_MODES))
-    words = [t for t in tokens(text) if t not in shared and (t in names or not re.fullmatch(command, t))]
-    return match_named(" ".join(words), panels, reg, states)
+def alarm_named(text, panels):
+    """Centrales dont le nom est entièrement retrouvé dans la phrase, sans compter les mots communs à toutes.
+
+    Entre « Alarme étage » et « Alarme jardin », seuls « étage » et « jardin » comptent. Le reste de la phrase (verbe,
+    mode, code) est sans effet. Sans nom retrouvé, ou s'il y en a plusieurs, on demande laquelle.
+    """
+    toks = tokens(text)
+    names = {e["entity_id"]: [e["name"], *e.get("aliases", [])] for e in panels}
+    shared = set.intersection(*({t for n in ns for t in tokens(n)} for ns in names.values()))
+    own = {eid: [" ".join(t for t in tokens(n) if t not in shared) for n in ns] for eid, ns in names.items()}
+    return [e for e in panels if any(phrase_score(n, toks) >= 0.8 for n in own[e["entity_id"]])]
 
 
 def alarm_plan(text, intent, reg, states, out):
@@ -449,7 +452,7 @@ def alarm_plan(text, intent, reg, states, out):
     if not exp:
         out.update(handled=True, reply="Aucune alarme exposée à Assist.")
         return out
-    sel = exp if len(exp) == 1 else alarm_named(text, exp, reg, states)
+    sel = exp if len(exp) == 1 else alarm_named(text, exp)
     if len(sel) != 1:
         out.update(handled=True, ask=True, reply="Précise : " + ", ".join(e["name"] for e in (sel or exp)[:5]) + " ?")
         return out

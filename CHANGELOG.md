@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Modifié
+
+- Le choix entre plusieurs alarmes ne se fonde plus que sur les noms donnés dans Home Assistant, sans liste de mots.
+
 ## [0.5.0-beta.2] - 2026-12-22
 
 ### Corrigé
