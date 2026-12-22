@@ -13,7 +13,7 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ### Ajouté
 
-- Option « Demander confirmation avant une action sensible », activée.
+- Réglage « Demander confirmation avant une action sensible », coché, à l'installation et dans les options.
 - Journal local des phrases ratées : la case est cochée à l'installation et peut être décochée. Il reste éteint sur une installation existante, tant qu'on ne l'active pas dans les options.
 - Action `assist_fr_offline.missed_phrases`, pour lire et effacer ce journal local.
 - Dans la réponse de `process` : `unknown`, `suggestion` et `confirm_question`.

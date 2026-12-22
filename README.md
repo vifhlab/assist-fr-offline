@@ -75,19 +75,16 @@ Copier le dossier `custom_components/assist_fr_offline` dans le dossier `custom_
 
 [![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
-Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Trois réglages :
+Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Quatre réglages :
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
+| Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
 | Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
-Ces réglages se changent ensuite dans les options de l'intégration, avec un de plus :
-
-| Option | Valeur par défaut | Rôle |
-| --- | --- | --- |
-| Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
+Ces réglages se changent ensuite dans les options de l'intégration.
 
 Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne » comme agent de conversation d'un assistant.
 

@@ -29,7 +29,7 @@ def _placeholders() -> dict[str, str]:
     return {"version": ", ".join(sorted({spec["version"] for spec in MODELS.values()}))}
 
 
-def _schema(model: str, threshold: float) -> vol.Schema:
+def _schema(model: str, threshold: float, confirm: bool, log_missed: bool) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_MODEL, default=model): selector.SelectSelector(
@@ -38,6 +38,8 @@ def _schema(model: str, threshold: float) -> vol.Schema:
             vol.Required(CONF_THRESHOLD, default=threshold): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=0.5, max=0.99, step=0.01, mode=selector.NumberSelectorMode.SLIDER)
             ),
+            vol.Required(CONF_CONFIRM, default=confirm): selector.BooleanSelector(),
+            vol.Required(CONF_LOG_MISSED, default=log_missed): selector.BooleanSelector(),
         }
     )
 
@@ -50,9 +52,7 @@ class AssistFrConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title="Assist FR hors ligne", data={}, options=user_input)
         return self.async_show_form(
             step_id="user",
-            data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD).extend(
-                {vol.Required(CONF_LOG_MISSED, default=DEFAULT_LOG_MISSED): selector.BooleanSelector()}
-            ),
+            data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD, DEFAULT_CONFIRM, DEFAULT_LOG_MISSED),
             description_placeholders=_placeholders(),
         )
 
@@ -69,11 +69,11 @@ class AssistFrOptionsFlow(OptionsFlow):
         o = self.config_entry.options
         return self.async_show_form(
             step_id="init",
-            data_schema=_schema(o.get(CONF_MODEL, DEFAULT_MODEL), o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)).extend(
-                {
-                    vol.Required(CONF_CONFIRM, default=o.get(CONF_CONFIRM, DEFAULT_CONFIRM)): selector.BooleanSelector(),
-                    vol.Required(CONF_LOG_MISSED, default=o.get(CONF_LOG_MISSED, UNSET_LOG_MISSED)): selector.BooleanSelector(),
-                }
+            data_schema=_schema(
+                o.get(CONF_MODEL, DEFAULT_MODEL),
+                o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD),
+                o.get(CONF_CONFIRM, DEFAULT_CONFIRM),
+                o.get(CONF_LOG_MISSED, UNSET_LOG_MISSED),
             ),
             description_placeholders=_placeholders(),
         )
