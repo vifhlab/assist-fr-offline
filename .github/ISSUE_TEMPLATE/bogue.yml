@@ -57,12 +57,12 @@ body:
     attributes:
       label: Modèle choisi
       options:
-        - Complet
-        - Complet en demi-précision (fp16)
-        - Complet allégé en int8
-        - Petit
-        - Petit en demi-précision (fp16)
-        - Petit allégé en int8
+        - Complet fp32
+        - Complet fp16
+        - Complet int8
+        - Petit fp32
+        - Petit fp16
+        - Petit int8
   - type: textarea
     id: journal
     attributes:

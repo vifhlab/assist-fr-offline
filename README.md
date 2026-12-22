@@ -78,7 +78,7 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
-| Modèle | Complet | Complet ou Petit, chacun en précision complète, en demi-précision (fp16) ou allégé en int8 : voir [Le modèle](#le-modèle) |
+| Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
 
 Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne » comme agent de conversation d'un assistant.
@@ -91,26 +91,26 @@ Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline
 
 ### Quelle version choisir
 
-- **PC ou mini-PC avec de la mémoire libre** : Complet, le réglage par défaut.
-- **Raspberry Pi ou mémoire limitée** : Complet allégé en int8. Presque autant de réponses justes, pour environ quatre fois moins de mémoire.
-- **Mémoire très limitée** : Petit allégé en int8, le plus léger. Il se trompe un peu plus souvent avec une confiance élevée (30 phrases sur 5 022 classées à tort dans une action, contre 23 pour les deux versions ci-dessus).
+- **PC ou mini-PC avec de la mémoire libre** : Complet fp32, le réglage par défaut.
+- **Raspberry Pi ou mémoire limitée** : Complet int8. Presque autant de réponses justes, pour environ quatre fois moins de mémoire.
+- **Mémoire très limitée** : Petit int8, le plus léger. Il se trompe un peu plus souvent avec une confiance élevée (30 phrases sur 5 022 classées à tort dans une action, contre 23 pour les deux versions ci-dessus).
 
 Les six versions :
 
-| Modèle | Dépôt Hugging Face | Fichier de poids | Mémoire en plus dans Home Assistant |
+| Version | Téléchargement | Mémoire ajoutée | Pour qui |
 | --- | --- | --- | --- |
-| Complet | [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | `model.safetensors`, 273 Mo | environ 385 Mo |
-| Complet en demi-précision (fp16) | le même | `onnx/model_fp16.onnx`, 136 Mo | environ 165 Mo |
-| Complet allégé en int8 | [distilcamembert-ha-intents-fr-int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8) | `onnx/model_int8.onnx`, 69 Mo | environ 100 Mo |
-| Petit | [distilcamembert-ha-intents-fr-small](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | `model.safetensors`, 216 Mo | environ 320 Mo |
-| Petit en demi-précision (fp16) | le même | `onnx/model_fp16.onnx`, 108 Mo | environ 140 Mo |
-| Petit allégé en int8 | [distilcamembert-ha-intents-fr-small-int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small-int8) | `onnx/model_int8.onnx`, 54 Mo | environ 90 Mo |
+| [Complet fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 273 Mo | 385 Mo | PC, mini-PC (par défaut) |
+| [Complet fp16](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 136 Mo | 165 Mo | Mêmes réponses, moins de mémoire, plus lent |
+| **[Complet int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8)** | 69 Mo | 100 Mo | **Raspberry Pi** |
+| [Petit fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | 216 Mo | 320 Mo | PC, calcul plus rapide |
+| [Petit fp16](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | 108 Mo | 140 Mo | Mêmes réponses que Petit fp32, plus lent |
+| [Petit int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small-int8) | 54 Mo | 90 Mo | Mémoire très limitée |
 
-La mémoire est celle que le chargement du modèle ajoute au processus de Home Assistant, mesurée sur un PC ; elle comprend une trentaine de Mo pour le découpage du texte. Les versions fp16 et int8 gardent leurs poids sur 16 ou 8 bits en mémoire, au prix d'un calcul plus lent.
+La mémoire est celle que le chargement du modèle ajoute à Home Assistant, mesurée sur un PC et arrondie. Les fiches Hugging Face donnent des chiffres différents : elles comptent un programme entier avec ONNX Runtime, alors que l'intégration a son propre moteur de calcul.
 
 Sur un Raspberry Pi 4, une version int8 devrait répondre en 0,1 à 0,2 seconde par phrase. C'est une estimation faite sur processeur émulé, pas encore mesurée sur un vrai Pi.
 
-**Sans Internet** : copier les fichiers du modèle depuis son dépôt dans `.cache/assist_fr_offline/<modèle>/` (`complet`, `complet-fp16`, `complet-int8`, `petit`, `petit-fp16` ou `petit-int8`), en gardant le rangement du dépôt, puis recharger l'intégration. Il faut `config.json`, `tokenizer.json` et le fichier de poids du tableau. Les fichiers sont acceptés si leurs empreintes sont les bonnes.
+**Sans Internet** : copier les fichiers du modèle depuis son dépôt dans `.cache/assist_fr_offline/<modèle>/` (`complet`, `complet-fp16`, `complet-int8`, `petit`, `petit-fp16` ou `petit-int8`), en gardant le rangement du dépôt, puis recharger l'intégration. Il faut `config.json`, `tokenizer.json` et le fichier de poids : `model.safetensors` pour fp32, `onnx/model_fp16.onnx` pour fp16, `onnx/model_int8.onnx` pour int8. Les fichiers sont acceptés si leurs empreintes sont les bonnes.
 
 ## L'action `assist_fr_offline.process`
 
@@ -189,7 +189,7 @@ Pour proposer une modification ou signaler un problème, voir [CONTRIBUTING.md](
 
 ### Comment le calcul est fait
 
-Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour Complet et Petit, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
+Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour les versions fp32, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
 
 ### Organisation du code
 

@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Modifié
+
+- Choix du modèle : noms plus courts (Complet ou Petit, en fp32, fp16 ou int8), versions rangées dans le même ordre que dans le README, mémoire ajoutée à Home Assistant affichée à la place de la taille du téléchargement. Le modèle déjà choisi ne change pas.
+
 ## [0.4.2] - 2026-12-22
 
 Première version publiée depuis l'ouverture du dépôt au public, après la validation HACS. Le fonctionnement est identique à celui de la 0.4.1.

@@ -9,6 +9,7 @@
           "threshold": "Minimum confidence to act"
         },
         "data_description": {
+          "model": "Memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
         }
       }
@@ -25,6 +26,7 @@
           "threshold": "Minimum confidence to act"
         },
         "data_description": {
+          "model": "Memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95."
         }
       }
@@ -33,12 +35,12 @@
   "selector": {
     "model": {
       "options": {
-        "complet": "Full (273 MB, most faithful)",
-        "petit": "Small (216 MB, faster)",
-        "complet-fp16": "Full, half precision fp16 (136 MB, about half the memory of Full)",
-        "petit-fp16": "Small, half precision fp16 (108 MB, about half the memory of Small)",
-        "complet-int8": "Full, int8 (69 MB, four times less memory: Raspberry Pi and small machines)",
-        "petit-int8": "Small, int8 (54 MB, lightest in memory)"
+        "complet": "Full fp32 (385 MB of memory, default)",
+        "complet-fp16": "Full fp16 (165 MB)",
+        "complet-int8": "Full int8 (100 MB, recommended on Raspberry Pi)",
+        "petit": "Small fp32 (320 MB)",
+        "petit-fp16": "Small fp16 (140 MB)",
+        "petit-int8": "Small int8 (90 MB, lightest)"
       }
     }
   },

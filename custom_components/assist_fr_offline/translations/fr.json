@@ -9,6 +9,7 @@
           "threshold": "Confiance minimale pour agir"
         },
         "data_description": {
+          "model": "Mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95."
         }
       }
@@ -25,6 +26,7 @@
           "threshold": "Confiance minimale pour agir"
         },
         "data_description": {
+          "model": "Mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95."
         }
       }
@@ -33,12 +35,12 @@
   "selector": {
     "model": {
       "options": {
-        "complet": "Complet (273 Mo, le plus fidèle)",
-        "petit": "Petit (216 Mo, plus rapide)",
-        "complet-fp16": "Complet en demi-précision fp16 (136 Mo, environ moitié moins de mémoire que Complet)",
-        "petit-fp16": "Petit en demi-précision fp16 (108 Mo, environ moitié moins de mémoire que Petit)",
-        "complet-int8": "Complet allégé en int8 (69 Mo, quatre fois moins de mémoire : Raspberry Pi et petites machines)",
-        "petit-int8": "Petit allégé en int8 (54 Mo, le plus léger en mémoire)"
+        "complet": "Complet fp32 (385 Mo de mémoire, par défaut)",
+        "complet-fp16": "Complet fp16 (165 Mo)",
+        "complet-int8": "Complet int8 (100 Mo, conseillé sur Raspberry Pi)",
+        "petit": "Petit fp32 (320 Mo)",
+        "petit-fp16": "Petit fp16 (140 Mo)",
+        "petit-int8": "Petit int8 (90 Mo, le plus léger)"
       }
     }
   },
