@@ -4,44 +4,9 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
-## [0.5.0-beta.6] - 2026-12-22
+## [0.5.0] - 2026-12-22
 
-### Corrigé
-
-- Un thermomètre ou un hygromètre demandé qui ne répond pas est annoncé comme indisponible. Avant, l'agent ne trouvait rien à lire, ou l'oubliait quand la question portait sur plusieurs pièces.
-- Une porte, une alarme ou une présence sans état donne « indisponible » ou « état inconnu », au lieu du mot anglais de Home Assistant.
-
-## [0.5.0-beta.5] - 2026-12-22
-
-### Modifié
-
-- Les diagnostics indiquent si la confirmation et le journal sont activés, et combien de phrases le journal contient, jamais les phrases.
-
-## [0.5.0-beta.4] - 2026-12-22
-
-### Corrigé
-
-- Une alarme appelée par son nom entier est reconnue même sans le mot « alarme » : « active vigie jardin ».
-
-## [0.5.0-beta.3] - 2026-12-22
-
-### Ajouté
-
-- Lien pour télécharger le journal des phrases ratées, en haut des options de l'intégration. Le fichier est séparé des diagnostics, pour ne pas joindre ces phrases à un ticket public sans y penser.
-
-### Modifié
-
-- Le choix entre plusieurs alarmes ne se fonde plus que sur les noms donnés dans Home Assistant, sans liste de mots.
-
-## [0.5.0-beta.2] - 2026-12-22
-
-### Corrigé
-
-- Avec plusieurs alarmes, il était impossible de donner le code : « désarme l'alarme du jardin 1234 » redemandait toujours laquelle.
-- « ouvre le portail », sans portail exposé, dit qu'il est introuvable. Avant, un volet pouvait être proposé, ou même ouvert s'il était seul.
-- Quand une question propose plus de cinq appareils, elle dit combien il en reste (« ou 2 autres »).
-
-## [0.5.0-beta.1] - 2026-12-22
+Essayée d'abord en six versions bêta, de 0.5.0-beta.1 à 0.5.0-beta.6.
 
 ### Changement de comportement
 
@@ -52,8 +17,22 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 - Réglage « Demander confirmation avant une action sensible », coché, à l'installation et dans les options.
 - Journal local des phrases ratées : la case est cochée à l'installation et peut être décochée. Il reste éteint sur une installation existante, tant qu'on ne l'active pas dans les options.
-- Action `assist_fr_offline.missed_phrases`, pour lire et effacer ce journal local.
+- Lien pour télécharger ce journal, en haut des options de l'intégration. Le fichier est séparé des diagnostics, pour ne pas joindre ces phrases à un ticket public sans y penser.
+- Action `assist_fr_offline.missed_phrases`, pour lire et effacer ce journal.
 - Dans la réponse de `process` : `unknown`, `suggestion` et `confirm_question`.
+
+### Modifié
+
+- Les diagnostics indiquent si la confirmation et le journal sont activés, et combien de phrases le journal contient, jamais les phrases.
+- Quand une question propose plus de cinq appareils, elle dit combien il en reste (« ou 2 autres »).
+
+### Corrigé
+
+- Avec plusieurs alarmes, il était impossible de donner le code : « désarme l'alarme du jardin 1234 » redemandait toujours laquelle. L'alarme est maintenant choisie d'après les noms donnés dans Home Assistant.
+- Une alarme appelée par son nom entier est reconnue même sans le mot « alarme » : « active vigie jardin ».
+- « ouvre le portail », sans portail exposé, dit qu'il est introuvable. Avant, un volet pouvait être proposé, ou même ouvert s'il était seul.
+- Un thermomètre ou un hygromètre demandé qui ne répond pas est annoncé comme indisponible. Avant, l'agent ne trouvait rien à lire, ou l'oubliait quand la question portait sur plusieurs pièces.
+- Une porte, une alarme ou une présence sans état donne « indisponible » ou « état inconnu », au lieu du mot anglais de Home Assistant.
 
 ## [0.4.4] - 2026-12-22
 
@@ -101,13 +80,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.6...HEAD
-[0.5.0-beta.6]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.5...0.5.0-beta.6
-[0.5.0-beta.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.4...0.5.0-beta.5
-[0.5.0-beta.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.3...0.5.0-beta.4
-[0.5.0-beta.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.2...0.5.0-beta.3
-[0.5.0-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0-beta.1...0.5.0-beta.2
-[0.5.0-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0-beta.1
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.1...0.4.2

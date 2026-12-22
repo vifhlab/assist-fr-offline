@@ -12,7 +12,7 @@ Les tickets se créent depuis l'onglet [Issues](https://github.com/vifhlab/assis
 
 Une faille de sécurité ne se signale pas par un ticket public : voir [SECURITY.md](SECURITY.md).
 
-**Vie privée.** Les tickets sont publics. Remplacer les prénoms, les adresses et les noms d'appareils trop particuliers par des noms neutres, et relire les journaux avant de les coller.
+**Vie privée.** Les tickets sont publics. Remplacer les prénoms, les adresses et les noms d'appareils trop particuliers par des noms neutres, et relire les journaux avant de les coller. Ne pas joindre le journal des phrases ratées en entier : copier seulement la phrase concernée.
 
 ## Ce qui se décide où
 
@@ -43,7 +43,7 @@ Quelques règles :
 
 - Le code, les commentaires et la documentation sont en français ; les noms dans le code sont en anglais.
 - Aucune donnée personnelle dans le code, les tests ou les exemples : pas de vrai nom d'appareil, de pièce inhabituelle, de personne ou de lieu.
-- Les garde-fous de sécurité (seuils, verbe explicite pour les actions sensibles, entités exposées seulement) ne s'assouplissent pas sans discussion préalable dans un ticket.
+- Les garde-fous de sécurité (seuils, verbe explicite et confirmation pour les actions sensibles, entités exposées seulement) ne s'assouplissent pas sans discussion préalable dans un ticket.
 - Les fichiers `engine.py`, `engine_fp16.py` et `engine_int8.py` ont été comparés phrase par phrase aux modèles ONNX de référence. Un changement dans le calcul doit redonner les mêmes réponses ; le dire dans la proposition.
 - Pour livrer un nouveau modèle, changer `revision`, `version` et `files` dans `const.py`, et ajouter les anciens `version` et `files` en tête de `previous` si l'ancien modèle marche encore avec le code (mêmes intentions, même format) : il reste ainsi en service pendant le téléchargement. Ne jamais supprimer ni recréer un dépôt Hugging Face : les versions déjà publiées y prennent leur modèle.
 - Le dossier `core/` ne dépend pas de Home Assistant et doit le rester.

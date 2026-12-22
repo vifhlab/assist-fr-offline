@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.0-beta.6. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -41,6 +41,8 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 - questions : état d'un appareil, température, humidité, capteurs, présence, sécurité, météo, ce qui est allumé, bilan de la maison, heure, agenda ;
 - listes : ajouter, cocher, lire ;
 - aide, et refus de ce qui sort du champ (minuteurs, rappels, recherches…).
+
+Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible.
 
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 
@@ -187,7 +189,7 @@ Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont da
 - une question n'exécute jamais rien ;
 - seules les entités exposées à Assist sont concernées.
 
-Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
+Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. À l'inverse, « désarme l'alarme jardin », sans « du », peut ne pas être comprise : rien n'est fait. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
 
 La confirmation ne vaut que pour l'agent de conversation. Une automatisation qui l'appelle en une seule fois (`conversation.process`) ne peut pas répondre « oui » : il faut alors désactiver l'option, ou garder le même `conversation_id` pour envoyer la réponse. L'action `assist_fr_offline.process` n'est pas concernée.
 
@@ -209,6 +211,8 @@ data:
   clear: true  # facultatif : efface le journal après l'avoir rendu
 response_variable: journal
 ```
+
+Contrairement au lien de téléchargement, cette action n'est pas réservée aux administrateurs : tout compte de ce Home Assistant peut l'appeler.
 
 Désactiver l'option arrête l'enregistrement sans effacer ce qui est déjà noté. Supprimer l'intégration efface le journal.
 
