@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from .resolver import phrase_score, STOP, find_areas, find_places, floor_tokens, floor_words, norm, tok_match, tokens
+from .unknown import ARTICLES, COMMON, LINK, as_written
 
 READ_STOP = STOP | set("""quel quelle quels quelles combien niveau valeur pourcentage taux donne dis moi montre affiche
  c est ca y a t il elle ils elles on actuel actuelle actuellement maintenant en ce moment etat statut svp stp mon ma mes notre nos
@@ -42,7 +43,7 @@ SEC_NAMES = {"portail": "portail", "porte": "porte", "portes": "porte", "garage"
              "serrures": "serrure", "verrou": "serrure", "verrous": "serrure", "portails": "portail", "ouvertures": "capteur d'ouverture",
              "fumee": "détecteur de fumée", "incendie": "détecteur de fumée", "gaz": "détecteur de gaz", "fuite": "détecteur de fuite",
              "inondation": "détecteur de fuite", "monoxyde": "détecteur de monoxyde de carbone"}
-SEC_STATE = set("ouvert ouverte ouverts ouvertes ferme fermee fermes fermees activee active armee sont bien".split())
+SEC_STATE = set("ouvert ouverte ouverts ouvertes ferme fermee fermes fermees activee active armee sont bien cle clef".split())
 GARAGE_DOOR = re.compile(r"\bportes? (de |du |d )?garages?\b")
 NO_STATE = {"unavailable": "indisponible", "unknown": "état inconnu"}
 ALARM_FR = {**NO_STATE, "disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
@@ -313,6 +314,8 @@ def names_asked(toks):
     names = list(dict.fromkeys(SEC_NAMES[t] for t in things_asked(toks) if t in SEC_NAMES))
     if GARAGE_DOOR.search(" ".join(toks)):
         names = [n for n in names if n != "porte"]
+    if names and {"cle", "clef"} & set(toks):
+        names = ["serrure"]
     if any(t.startswith("alarm") for t in toks):
         names.append("alarme")
     return names
@@ -388,6 +391,10 @@ def security_devices(text, reg, states):
     rest, found = GARAGE_DOOR.subn(" ", " ".join(toks))
     garage_only = bool(found) and not {"porte", "portes"} & set(rest.split())
 
+    on_lock = bool(want_dc) and bool({"cle", "clef"} & set(toks))
+    if on_lock:  # « fermée à clé » se lit sur la serrure, pas sur le capteur d'ouverture
+        want_dc = {"lock"}
+
     def kind(e):
         if e["domain"] == "alarm_control_panel":
             return "alarm"
@@ -426,16 +433,20 @@ def security_devices(text, reg, states):
     with_area = [e for e in sel if e.get("area") or e["domain"] in ("alarm_control_panel", "cover", "lock")]
     if with_area:
         sel = with_area
-    if not sel and not (area_ids and place_words(toks, reg)):
+    if not sel:
         # un portail suivi par un simple capteur d'ouverture n'a pas la catégorie attendue, mais son nom le dit
         asked = {t for t in things_asked(toks) if t in SEC_NAMES} - ({"porte", "portes"} if garage_only else set())
 
         def opens(e):
+            if on_lock:
+                return e["domain"] == "lock"
             if e["domain"] == "cover":
                 return states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") in (None, "door", "gate", "garage")
             return kind(e) in ("door", "opening", "garage_door", "lock")
 
         sel = [e for e in reg["all"] if not e["technical"] and opens(e) and asked & set(tokens(e["name"]))]
+        if area_ids and (place := set(place_words(toks, reg))):
+            sel = [e for e in sel if e.get("area") in area_ids or place & ent_tokens(reg, e, states, False)]
     return sel
 
 
@@ -588,19 +599,41 @@ def query_weather(text, reg, states, forecast_fn, now_fn):
     return txt
 
 
+# « où est Zoé », « est-ce que Zoé est là », « Zoé est rentrée ? » : de qui parle la phrase
+WHERE_IS = re.compile(r"\b(?:ou (?:est|sont|se trouvent?)|localise) (.+)")
+IS_THERE = re.compile(r"^(?:.*?\b(?:est ce qu[e]?|si) )?(.+?) (?:est|sont|a|ont) ")
+ANYONE = set("qui quelqu un personne personnes monde famille gens domicile appartement presence occupant occupants".split())
+
+
+def someone_else(text, people):
+    """Les mots qui désignent une personne que la maison ne suit pas."""
+    said = " ".join(tokens(text)) + " "
+    found = WHERE_IS.search(said) or IS_THERE.search(said)
+    known = {t for e in people for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)}
+    said = found[1].split() if found else []
+    if ANYONE & set(said):
+        return []
+    return [t for t in said
+            if t not in COMMON | ARTICLES | LINK | STOP and not any(tok_match(t, k) for k in known | {"maison"})]
+
+
 def query_presence(text, reg, states):
     ps = [e for e in reg["all"] if e["domain"] == "person"]
     if not ps:
         return "Je n'ai trouvé aucune personne suivie."
     qt = query_tokens(text)
-    sc = [(score(qt, set(tokens(e["name"]))), e) for e in ps]
+    sc = [(max(score(qt, set(tokens(n))) for n in [e["name"], *e.get("aliases", [])]), e) for e in ps]
     named = [e for s, e in sc if s >= 0.9]
     sel = named or ps
+    lost = " ni ".join(f"« {as_written(t, text)} »" for t in someone_else(text, ps))
+    if lost:
+        toks = tokens(text)
+        sel = [e for e in ps if any(tok_match(t, k) for n in [e["name"], *e.get("aliases", [])] for k in tokens(n) for t in toks)]
 
     def where(st):
         return {**NO_STATE, "home": "à la maison", "not_home": "pas à la maison"}.get(st, st)
 
-    return ", ".join(f"{e['name'].split()[0]} : {where(states[e['entity_id']]['state'])}" for e in sel)
+    return (f"Je n'ai pas trouvé {lost}." + " " * bool(sel) if lost else "") + ", ".join(f"{e['name'].split()[0]} : {where(states[e['entity_id']]['state'])}" for e in sel)
 
 
 def time_reply(text, now_fn):

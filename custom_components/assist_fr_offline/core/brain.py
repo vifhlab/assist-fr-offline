@@ -9,7 +9,7 @@ import re
 from . import readers as R
 from .double import settings, two_actions
 from .later import for_later
-from .resolver import INTENT_DOMAINS, KIND_OF, STOP, TYPE_OF, find_areas, floor_tokens, floor_words, hvac_mode, norm, resolve, tok_match, tokens
+from .resolver import INTENT_DOMAINS, KIND_OF, STOP, TYPE_OF, find_areas, find_places, floor_tokens, floor_words, hvac_mode, norm, resolve, tok_match, tokens
 from .unknown import COMMON, as_written, lost_places, unknown_words
 
 ACTION_SERVICE = {
@@ -112,7 +112,7 @@ def missing_words(text, intent, r, ents, reg, states, question=False):
             return any(tok_match(o, t) for o in own for t in toks)
 
         if all(distinct(e) for e in ents):
-            return [r["floor_aside"]] if r["floor_aside"] else []
+            return [r["floor_aside"]] if r["floor_aside"] and r["floor_aside"] not in ("bas", "haut") else []
     other = []
     if r["other_kind"]:  # « éteins la télé » et rien d'autre qu'une enceinte
         domains = {e["domain"] for e in ents}
@@ -123,8 +123,8 @@ def missing_words(text, intent, r, ents, reg, states, question=False):
         extra |= {"portail", "portails"} | ({"garage"} if kinds == {"garage"} else set())
     if intent == "set_color":
         extra |= set(R.COLORS) | set(R.WHITE_K)
-    words = [as_written(w, text) for w in other + unknown_words(text, ents, areas, extra, question)]
-    if r["floor_aside"] and not any(set(floor_tokens(tokens(w))) & set(floor_tokens(tokens(r["floor_aside"]))) for w in words):
+    words = [as_written(w, text) for w in other + unknown_words(text, ents, areas, extra, question, r["hints"])]
+    if r["floor_aside"] and not all(r["floor_aside"] in tokens(e["name"]) for e in ents) and not any(set(floor_tokens(tokens(w))) & set(floor_tokens(tokens(r["floor_aside"]))) for w in words):
         words.append(r["floor_aside"])
     return list(dict.fromkeys(words))
 
@@ -147,9 +147,12 @@ def with_lost(text, intent, reply, reg):
     floors = {t for a in reg["areas"] if a.get("floor") for n in floor_words(a["floor"]) for t in n}
     known = {t for n in names for t in tokens(n)} | R.READING_WORDS
     lost = [w for w in lost_places(text) if not any(tok_match(t, k) for t in tokens(w) for k in known) and not set(floor_tokens(tokens(w))) & floors]
+    toks = tokens(text)
+    aside = find_places(toks, reg["areas"])[2]
+    if aside in ("bas", "haut") and aside not in known:
+        lost.append(aside)
     if not lost or reply.startswith("Je n'ai"):
         return reply
-    toks = tokens(text)
     precise = find_areas(toks, reg["areas"]) or (intent == "query_security" and reply.count(" : ") == 1)
     return f"{not_found(lost).rstrip('.')}. {reply}" if precise else not_found(lost)
 
@@ -473,7 +476,9 @@ class Brain:
             return finish(out, [], ents, missing, reg, states)
         # plusieurs appareils : accepté si nommés un par un, ou au pluriel / par pièce pour lumières et volets ; sinon on demande
         if len(ents) > 1 and not r["by_name"]:
-            group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents)
+            # « le salon à 30 % » ne dit pas s'il s'agit des lampes ou des volets
+            group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents) and (
+                r["types"] or intent == "set_brightness" or len({e["domain"] for e in ents}) == 1)
             if not group_ok:
                 out.update(handled=True, ask=True, reply="Précise : " + listing(label(e) for e in ents) + " ?")
                 return out

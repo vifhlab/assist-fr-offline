@@ -30,7 +30,8 @@ COMMON = set(
     "volume vitesse chaleur fraicheur clarte lumineux eau courant "
     # médias
     "lecture pause play stop mute muet sourdine silence chanson titre morceau piste film video episode podcast musique album "
-    "playlist track song next suivant suivante precedent precedente prochain prochaine debut pub serie "
+    "playlist audio streaming diffusion emission dessin anime dispositif appareil "
+    "track song next suivant suivante precedent precedente prochain prochaine debut pub serie "
     # états et couleurs
     "marche arret off veille mode auto automatique manuel eco confort couleur blanc blanche rouge bleu bleue vert verte jaune rose "
     "violet violette orange cyan turquoise magenta chaud chaude froid froide clair tamise tamisee doux douce fort forte faible "
@@ -57,13 +58,13 @@ CLAUSE = set("j je il elle on c ca car parce puisque ya y pour afin avant apres"
 OPENINGS = {"portail", "portails", "garage"}
 
 
-def _command_tokens(text):
+def _command_tokens(text, hints=()):
     """Mots de la commande, sans les explications qui l'entourent."""
     kept = []
     seen = False  # le nom de l'appareil a été lu
     for part in re.split(r"[;:!?]|[,.](?!\d)", text):
         toks = tokens(part)
-        typed = any(t in TYPE_OF for t in toks)
+        typed = any(t in TYPE_OF or t in hints for t in toks)
         if not typed and not (toks and toks[0] in LINK and len(toks) <= 5):
             continue
         if seen and not (toks[0] in LINK):
@@ -72,7 +73,7 @@ def _command_tokens(text):
             # « s'il te plaît » n'est pas une explication
             if seen and word in CLAUSE and not (word == "il" and i and toks[i - 1] == "s"):
                 break
-            seen = seen or word in TYPE_OF
+            seen = seen or word in TYPE_OF or word in hints
             kept.append(word)
         kept.append("|")  # coupure : ce qui suit ne complète pas le mot d'avant
     return kept
@@ -82,14 +83,15 @@ def _infinitive(word):  # « avant de dormir »
     return len(word) > 3 and word.endswith(("er", "ir", "re"))
 
 
-def unknown_words(text, entities, areas, extra=(), question=False):
+def unknown_words(text, entities, areas, extra=(), question=False, hints=()):
     """Mots qui désignent quelque chose d'introuvable. `entities` : les appareils retenus ; `areas` : les pièces reconnues.
 
     Un mot est reconnu s'il figure dans une pièce reconnue ou dans le nom de TOUS les appareils retenus : s'il n'en
     désigne que quelques-uns, il faut aussi demander lesquels. Dans une question, le mot qui suit l'appareil est souvent
     un verbe (« les lampes restées allumées ») : seuls comptent les mots après « du », « dans la »…
+    `hints` : les mots qui tiennent lieu d'appareil (« température » dans « règle la température de la véranda »).
     """
-    toks = _command_tokens(text)
+    toks = _command_tokens(text, hints)
     named = [{t for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)} for e in entities]
     places = {t for a in areas for n in [a["name"], *a.get("aliases", [])] for t in tokens(n)}
     floors = {t for a in areas if a.get("floor") for n in floor_words(a["floor"]) for t in n}
@@ -109,6 +111,10 @@ def unknown_words(text, entities, areas, extra=(), question=False):
             expected = linked = True
             continue
         if word in ARTICLES:
+            continue
+        if word in hints:
+            expected = after_type = True
+            linked = False
             continue
         if word in TYPE_OF:
             kinds = {TYPE_OF[word]} | TYPE_ALSO.get(TYPE_OF[word], set())

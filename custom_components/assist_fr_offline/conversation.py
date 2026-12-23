@@ -74,7 +74,8 @@ class AssistFrConversationEntity(conversation.ConversationEntity):
             else:
                 response.async_set_results(success_results=targets)
                 names = list(dict.fromkeys(t.name for t in targets))
-                more = f" et {len(names) - 4} autres" if len(names) > 4 else ""
+                left = len(names) - 4
+                more = f" et {left} autre{'s' if left > 1 else ''}" if left > 0 else ""
                 response.async_set_speech(plan.get("confirm") or "C'est fait : " + ", ".join(names[:4]) + more + ".")
         elif plan.get("handled") and plan.get("reply"):
             ask = bool(plan.get("ask"))

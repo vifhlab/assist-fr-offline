@@ -44,7 +44,7 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 
 Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
 
-Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage »), à condition que les pièces y soient rangées. Sans autre capteur dans la pièce, la température vient du thermostat.
+Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage », « éteins tout en bas »), à condition que les pièces y soient rangées. « En bas » désigne le rez-de-chaussée, sans la cave ; « en haut », tout ce qui est au-dessus. Sans autre capteur dans la pièce, la température vient du thermostat.
 
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 

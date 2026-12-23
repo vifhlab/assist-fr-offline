@@ -24,7 +24,7 @@ def build_snapshot(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str, Any]]
     """
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
-    floors = {f.floor_id: {"id": f.floor_id, "name": f.name, "aliases": sorted(f.aliases)} for f in fr.async_get(hass).async_list_floors()}
+    floors = {f.floor_id: {"id": f.floor_id, "name": f.name, "level": f.level, "aliases": sorted(f.aliases)} for f in fr.async_get(hass).async_list_floors()}
     areas = [
         {"id": a.id, "name": a.name, "aliases": sorted(a.aliases), "floor": floors.get(a.floor_id)}
         for a in ar.async_get(hass).async_list_areas()

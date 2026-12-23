@@ -4,6 +4,23 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.6-beta.1] - 2026-12-23
+
+### Ajouté
+
+- « En bas » et « en haut » désignent les étages de Home Assistant : le rez-de-chaussée sans la cave, et tout ce qui est au-dessus. « Ferme les volets du bas » et « éteins tout en bas » agissaient dans toute la maison. Sans étages renseignés, l'intégration demande au lieu d'agir. « Descends les volets en bas » reste un sens, pas un lieu.
+- Les mots qui ne peuvent parler que d'un type d'appareil : « tonds la pelouse », « chanson suivante », « mets pause », « mets le volume à 30 % », « monte la température » trouvent l'appareil s'il n'y en a qu'un, et demandent lequel sinon.
+
+### Corrigé
+
+- « Monte la température de la chambre », dans une pièce sans thermostat, agissait sur la lampe et le volet.
+- « Monte le chauffage dans le garage » proposait d'ouvrir la porte du garage.
+- « Allume la lumière de la chambre » demandait de choisir entre les lampes et les enceintes quand une enceinte porte le nom de la pièce.
+- « La porte d'entrée est fermée à clé ? » lit la serrure, même si elle s'appelle « Porte d'entrée ». Sans serrure, la réponse le dit, au lieu de donner l'état du capteur d'ouverture.
+- « Zoé est rentrée ? », pour une personne que la maison ne suit pas, donnait la présence des autres. La réponse est maintenant « Je n'ai pas trouvé « Zoé ». ».
+- « Salon à 30 % » réglait les lampes et les volets : l'intégration demande lesquels.
+- « et 1 autres » devient « et 1 autre ».
+
 ## [0.5.5] - 2026-12-23
 
 Essayée d'abord en version bêta, 0.5.5-beta.1.
@@ -166,7 +183,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6-beta.1...HEAD
+[0.5.6-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...0.5.6-beta.1
 [0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5
 [0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...0.5.3

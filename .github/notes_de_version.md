@@ -1,12 +1,13 @@
-<!-- 0.5.5 -->
-L'intégration ne répond plus, et n'agit plus, sur autre chose que ce qui est demandé.
+<!-- 0.5.6-beta.1 -->
+Version d'essai.
 
-- **Appareil absent** : dans une maison qui n'a qu'une enceinte, « éteins la télé » demande « Tu veux dire Enceinte ? » au lieu de l'éteindre. De même entre clim et chauffage, ou entre volets, portail et garage.
-- **Fenêtres et portes** : « quelles fenêtres sont ouvertes ? » donne les fenêtres, plus les lampes et les volets.
-- **Pièce inconnue** : une question sur une pièce que la maison n'a pas le dit, au lieu de répondre pour toute la maison.
-- **Étages** : « ferme les volets à l'étage », « éteins les lumières au rez-de-chaussée ». Les pièces doivent être rangées dans les étages de Home Assistant.
-- **Thermostat** : sa mesure donne la température d'une pièce sans autre capteur.
+- **En bas, en haut** : « ferme les volets du bas », « éteins tout en haut » suivent les étages de Home Assistant. Sans étages renseignés, l'intégration demande au lieu d'agir partout.
+- **Appareil unique** : « tonds la pelouse », « chanson suivante », « mets pause », « mets le volume à 30 % », « monte la température » trouvent l'appareil s'il n'y en a qu'un.
+- **Température et chauffage** : dans une pièce sans thermostat, ces demandes n'agissent plus sur les lampes, les volets ou la porte du garage.
+- **Lumière d'une pièce** : une enceinte qui porte le nom de la pièce ne gêne plus.
+- **Fermée à clé** : la réponse vient de la serrure, jamais du capteur d'ouverture.
+- **Présence** : une personne inconnue est annoncée comme telle, au lieu de donner la présence des autres.
 
 Le modèle n'est pas à retélécharger.
 
-[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/main/CHANGELOG.md)
+[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/beta/CHANGELOG.md)
