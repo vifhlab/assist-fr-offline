@@ -550,6 +550,7 @@ def test_no_room_is_forgotten(text, found) -> None:
         "mets la clim à 20 et mets la lampe à 50 %",
         "arme l'alarme et ouvre le portail",
         "éteins le salon. Verrouille l'entrée.",
+        "ouvre le portail et ferme-le dans 5 minutes",
     ],
 )
 def test_two_actions_do_nothing(text) -> None:
@@ -565,6 +566,8 @@ def test_two_actions_do_nothing(text) -> None:
         "allume le salon et la cuisine",
         "ferme le volet du salon et ferme le volet de la cuisine",
         "allume la lampe du salon et mets-la à 50 %",
+        "allume la lampe du salon et mets la à 50 %",
+        "mets-la à 50 %",
         "arrête la musique et mets en pause",
         "arrête le volet du salon, il monte",
         "allume la lampe, il fait noir et je ne vois rien",

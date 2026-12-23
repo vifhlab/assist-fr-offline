@@ -19,7 +19,9 @@ VERBS = {form: forms.split()[0] for forms in (
 # Ce qui peut précéder le verbe sans rien changer à la demande : « est-ce que tu peux », « il faut »…
 BEFORE = re.compile(r"(?:(?:s il (?:te|vous) plait|stp|svp|merci|de|d|apres|aussi|alors|ok|bon|bonjour|bonsoir|salut|est ce que|"
                     r"il (?:faut|faudrait)|(?:tu |vous )?(?:peux|pourrais|veux|pouvez|pourriez)(?: tu| vous)?|je (?:veux|voudrais|aimerais)|moi) )+")
-AGAIN = re.compile(r"-(?:la|le|les)\b", re.I)  # « allume la lampe et mets-la à 50 % » : la même lampe
+# « allume la lampe et mets-la à 50 % » : la même lampe, avec son réglage. Le trait d'union est souvent oublié
+AGAIN = re.compile(r"-(?:la|le|les)\b|\w (?:la|le|les)(?= (?:à|a|en|sur)\b)", re.I)
+SETTINGS = {"mets", "regle", "passe", "monte", "baisse", "tamise"}  # mais « ouvre le portail et ferme-le » : deux actions
 SAME = {"pause"}  # « arrête la musique et mets en pause » : la même chose dite deux fois
 
 
@@ -36,9 +38,11 @@ def two_actions(text):
     for part in re.split(r"[;:!?]|[,.](?!\d)|\b(?:et|puis|ensuite)\b", text, flags=re.I):
         toks = spoken(part)
         done = re.search(r"\w+", part)  # « verrouillé » décrit un état
-        if not toks or toks[0] not in VERBS or AGAIN.search(part) or SAME & set(toks) or done.group().lower().endswith("é"):
+        if not toks or toks[0] not in VERBS or SAME & set(toks) or done.group().lower().endswith("é"):
             continue
         verb = VERBS[toks[0]]
+        if seen and verb in SETTINGS and AGAIN.search(part):
+            continue
         # « mets la clim à 20 et mets la lampe à 50 % » : le même verbe, mais deux réglages
         if seen and (verb not in seen or verb in ("mets", "regle", "passe")):
             return True
