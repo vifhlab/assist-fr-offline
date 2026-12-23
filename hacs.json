@@ -1,4 +1,7 @@
 {
   "name": "Assist FR hors ligne",
-  "homeassistant": "2025.12.0"
+  "homeassistant": "2025.12.0",
+  "zip_release": true,
+  "filename": "assist_fr_offline.zip",
+  "hide_default_branch": true
 }
