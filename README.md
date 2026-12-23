@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.1. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -42,14 +42,14 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 - listes : ajouter, cocher, lire ;
 - aide, et refus de ce qui sort du champ (minuteurs, rappels, recherches…).
 
-Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible.
+Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
 
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 
 ## Ce qu'elle ne fait pas
 
 - Pas de reconnaissance vocale : elle reçoit du texte. Dans Assist, c'est le moteur de transcription choisi dans l'assistant qui s'en charge.
-- Pas de conversation libre : une phrase reçoit une seule intention. Les demandes multiples (« allume le salon et ferme les volets ») ne sont pas découpées.
+- Pas de conversation libre : une phrase reçoit une seule intention. Les commandes multiples (« allume le salon et ferme les volets ») ne sont pas découpées. Seules les questions de sécurité peuvent porter sur plusieurs choses (« la porte d'entrée et le garage sont fermés ? »).
 - Français uniquement.
 - Quand elle ne comprend pas, elle le dit et ne fait rien. Elle ne passe pas la main à un autre agent : c'est à régler dans une automatisation si besoin (voir plus bas).
 

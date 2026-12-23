@@ -4,36 +4,22 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
-## [0.5.1-beta.4] - 2026-12-23
+## [0.5.1] - 2026-12-23
+
+Essayée d'abord en quatre versions bêta, de 0.5.1-beta.1 à 0.5.1-beta.4.
 
 ### Corrigé
 
-- « la porte d'entrée et la porte de garage sont fermées ? » ne donnait que l'une des deux. Chaque chose nommée a maintenant sa réponse : son état, ou « Je n'ai pas trouvé… ». De même pour l'alarme demandée avec une porte.
-- Après un redémarrage de Home Assistant, qui remet toutes les dates à zéro, une alarme était annoncée « déclenchée depuis 1 min » même si elle l'était depuis des jours. La durée n'est plus donnée tant que l'état n'a pas changé depuis le démarrage.
-
-## [0.5.1-beta.3] - 2026-12-23
-
-### Corrigé
-
-- « la porte de garage est fermée ? » dans une maison qui n'en a pas donnait l'état de la porte d'entrée. La réponse est maintenant « Je n'ai pas trouvé de porte de garage. ». Une porte de garage suivie par un simple capteur de porte est reconnue d'après son nom ou sa pièce.
-
-## [0.5.1-beta.2] - 2026-12-23
-
-### Corrigé
-
-- « le portail et le garage sont fermés ? » dans une maison qui n'en a pas répondait « Pas compris », et `process` ne rendait aucune réponse. La réponse est maintenant « Je n'ai trouvé ni portail ni porte de garage. ». De même pour une porte, une fenêtre, une serrure, une alarme, un détecteur, la météo ou les personnes suivies.
-- Un portail suivi par un simple capteur d'ouverture est retrouvé d'après son nom.
-
-## [0.5.1-beta.1] - 2026-12-23
-
-### Corrigé
-
-- « mets la clim en chauffage » (ou en auto, sur off…) la mettait en froid, et « mets le chauffage en auto » en chauffage : le nom de l'appareil était pris pour le mode. Un mode inconnu ne change plus rien.
-- « mets la lampe 2 à 50 % » la réglait à 2 % : le numéro d'un appareil ou d'une pièce n'est plus pris pour la valeur.
+- Climatisation : « mets la clim en chauffage » (ou en auto, sur off…) la mettait en froid, et « mets le chauffage en auto » en chauffage. Le nom de l'appareil était pris pour le mode. Un mode inconnu ne change plus rien.
 - « baisse la clim de 2 degrés » ne la baissait que de 1 : le nombre de degrés demandé est respecté.
+- « mets la lampe 2 à 50 % » la réglait à 2 % : le numéro d'un appareil ou d'une pièce n'est plus pris pour la valeur.
 - « quel temps après-demain » donnait demain, et « samedi » aujourd'hui, pour la météo comme pour l'agenda. Sans prévision pour le jour demandé, la réponse le dit.
 - « température extérieure » donnait celle des pièces. C'est maintenant un capteur dont le nom ou la pièce dit « extérieur » ou « dehors », sinon la météo.
-- « le portail et le garage sont fermés ? » oubliait le portail s'il n'était rangé dans aucune pièce, et le bilan de la maison ne signalait ni garage ni portail ouvert.
+- « la porte de garage est fermée ? » dans une maison qui n'en a pas donnait l'état de la porte d'entrée.
+- Une question sur une porte, un portail, une fenêtre, une serrure, une alarme ou un détecteur que la maison n'a pas répond « Je n'ai pas trouvé de portail. » au lieu de « Pas compris ». De même pour la météo et les personnes suivies.
+- « la porte d'entrée et la porte de garage sont fermées ? » ne donnait que l'une des deux. Chaque chose nommée a maintenant sa réponse. De même pour l'alarme demandée avec une porte.
+- Un portail qui n'était rangé dans aucune pièce était oublié, et le bilan de la maison ne signalait ni garage ni portail ouvert. Un portail ou une porte de garage suivis par un simple capteur d'ouverture sont maintenant reconnus.
+- Après un redémarrage de Home Assistant, qui remet toutes les dates à zéro, une alarme était annoncée « déclenchée depuis 1 min » même si elle l'était depuis des jours. La durée n'est plus donnée tant que l'état n'a pas changé depuis le démarrage.
 - « ajoute des œufs aux courses », « note d'acheter du beurre » : seul l'article est noté.
 - « agenda travail demain » lisait tous les agendas au lieu de celui qui est nommé.
 
@@ -113,11 +99,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.4...HEAD
-[0.5.1-beta.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.3...0.5.1-beta.4
-[0.5.1-beta.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.2...0.5.1-beta.3
-[0.5.1-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.1...0.5.1-beta.2
-[0.5.1-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1-beta.1
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...HEAD
+[0.5.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.2...0.4.3
