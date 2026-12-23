@@ -118,7 +118,7 @@ async def test_missed_log(hass: HomeAssistant, portail, hass_storage) -> None:
     log = await _missed(hass, clear=True)
     assert [p["text"] for p in log["phrases"]] == ["raconte une blague avec le code ****", "allume la lampe du bureau", "ouvre le portail"]
     assert [p["reason"] for p in log["phrases"]] == ["inconnu ou confiance faible", "mot inconnu : bureau", "confirmation refusée"]
-    assert (await _missed(hass))["count"] == 0
+    assert f"{DOMAIN}.missed_phrases" not in hass_storage  # vidé
     await _talk(hass, "raconte une blague")
     assert f"{DOMAIN}.missed_phrases" in hass_storage
     assert await hass.config_entries.async_remove(entry.entry_id)

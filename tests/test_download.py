@@ -25,7 +25,7 @@ async def test_download_writes_and_checks(hass, aioclient_mock, small_model):
     for name, data in FILES.items():
         aioclient_mock.get(_url(small_model, name), content=data)
     directory = await download.async_ensure_model(hass, "essai")
-    assert str(directory).startswith(hass.config.cache_path())
+    assert str(directory).startswith(hass.config.path(".cache"))
     for name, data in FILES.items():
         assert (directory / name).read_bytes() == data
     assert not list(directory.glob("*.part"))

@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.2. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.3. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -57,9 +57,9 @@ Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
-Il faut Home Assistant 2026.11 ou plus récent.
+Il faut Home Assistant 2025.12 ou plus récent.
 
-### Par le Marketplace de Home Assistant (ex HACS)
+### Par le Marketplace (Home Assistant 2026.11 ou plus récent)
 
 [![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
 
@@ -68,6 +68,14 @@ Ce bouton ouvre le dépôt dans le Marketplace de votre Home Assistant. Sinon :
 1. Paramètres > Marketplace > menu ⋮ > Dépôts personnalisés.
 2. Ajouter `https://github.com/vifhlab/assist-fr-offline`, type « Intégration ».
 3. Installer « Assist FR hors ligne ».
+
+### Par HACS (Home Assistant 2025.12 à 2026.10)
+
+[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
+
+Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Ce bouton y ouvre le dépôt. Sinon : HACS > menu ⋮ > Dépôts personnalisés, ajouter la même adresse, type « Intégration », puis installer « Assist FR hors ligne » et redémarrer Home Assistant.
+
+L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.2, elle n'a pas d'icône.
 
 ### À la main
 
@@ -140,7 +148,7 @@ Quand une nouvelle version de l'intégration apporte un nouveau modèle, elle le
 
 Pour changer de version (de Complet à Petit, par exemple), ouvrir les options de l'intégration : pas besoin de redémarrer. L'ancienne version répond jusqu'à ce que la nouvelle soit téléchargée, vérifiée et chargée, puis elle est effacée du disque. Revenir en arrière demande donc de la retélécharger. Pendant le passage de l'une à l'autre, les deux sont brièvement en mémoire.
 
-Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration.
+Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration. Jusqu'à Home Assistant 2026.2, ce dossier fait partie des sauvegardes, qui grossissent de la taille du modèle.
 
 La carte « Informations sur le service », sur la page de l'intégration, montre le modèle qui répond en ce moment et sa version, par exemple « Modèle actif : Complet fp32 (version 1.0) », puis la version de l'intégration. Pendant un changement de version, elle garde l'ancien jusqu'à ce que le nouveau soit en service. Tant qu'aucun modèle ne répond, elle n'indique que l'auteur et la version de l'intégration.
 
@@ -262,7 +270,7 @@ Désactiver l'option arrête l'enregistrement sans effacer ce qui est déjà not
 
 ## Développement
 
-Il faut Python 3.14. Les tests utilisent le greffon officiel `pytest-homeassistant`, qui porte le numéro de la version de Home Assistant qu'il installe ; le fichier de contraintes est celui de cette même version :
+Il faut Python 3.14 (3.13 pour tester avec Home Assistant 2025.12 à 2026.2). Les tests utilisent le greffon officiel `pytest-homeassistant`, qui porte le numéro de la version de Home Assistant qu'il installe ; le fichier de contraintes est celui de cette même version :
 
 ```bash
 pip install -r requirements_test.txt -c https://raw.githubusercontent.com/home-assistant/core/2026.12.3/homeassistant/package_constraints.txt

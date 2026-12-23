@@ -9,7 +9,8 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.ruff]
-target-version = "py314"
+# Le Python de la plus ancienne version de Home Assistant acceptée (hacs.json).
+target-version = "py313"
 line-length = 150
 
 [tool.ruff.lint]
