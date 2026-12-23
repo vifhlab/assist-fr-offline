@@ -1,0 +1,57 @@
+name: Préparer une version
+
+# Lancé à la main sur la branche à publier (main, ou beta pour une version d'essai). Il prépare un brouillon de
+# version, avec ses notes et le zip que le Marketplace et HACS installent. Il ne publie rien : un brouillon n'est
+# visible que des personnes qui peuvent modifier le dépôt, et c'est l'une d'elles qui clique sur « Publish release ».
+#
+# Le zip doit être là avant : une version publiée est verrouillée (réglage « immutable releases » du dépôt).
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  brouillon:
+    name: Brouillon avec le zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fabriquer et contrôler le zip
+        id: paquet
+        run: python3 .github/scripts/paquet.py "$RUNNER_TEMP/paquet"
+      - name: Créer ou mettre à jour le brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.paquet.outputs.version }}
+          ZIP: ${{ steps.paquet.outputs.zip }}
+          BETA: ${{ steps.paquet.outputs.beta }}
+        run: |
+          cd "$RUNNER_TEMP/paquet"
+          existe="$(gh release view "$VERSION" --json isDraft --jq .isDraft 2>/dev/null || echo non)"
+          if [ "$existe" = "false" ]; then
+            echo "::error::La version $VERSION est déjà publiée."
+            exit 1
+          fi
+          options=(--draft --title "$VERSION" --target "$GITHUB_SHA" --notes-file notes.md --prerelease="$BETA")
+          if [ "$existe" = "non" ]; then
+            gh release create "$VERSION" "${options[@]}" "$ZIP"
+          else
+            gh release edit "$VERSION" "${options[@]}"
+            gh release upload "$VERSION" "$ZIP" --clobber
+          fi
+          # Relire ce que GitHub a reçu.
+          mkdir relu
+          gh release download "$VERSION" --pattern "$ZIP" --dir relu
+          cmp "$ZIP" "relu/$ZIP"
+          echo "Brouillon $VERSION prêt, avec $ZIP : à relire et publier sur la page des versions." >> "$GITHUB_STEP_SUMMARY"
