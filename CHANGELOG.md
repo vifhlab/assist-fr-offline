@@ -10,7 +10,7 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 - « mets la clim en chauffage » (ou en auto, sur off…) la mettait en froid, et « mets le chauffage en auto » en chauffage : le nom de l'appareil était pris pour le mode. Un mode inconnu ne change plus rien.
 - « mets la lampe 2 à 50 % » la réglait à 2 % : le numéro d'un appareil ou d'une pièce n'est plus pris pour la valeur.
-- « baisse la clim de 2 degrés », « monte la lampe de 10 % » : la quantité demandée est respectée, au lieu d'un pas fixe. Même chose pour les volets et le son.
+- « baisse la clim de 2 degrés » ne la baissait que de 1 : le nombre de degrés demandé est respecté.
 - « quel temps après-demain » donnait demain, et « samedi » aujourd'hui, pour la météo comme pour l'agenda. Sans prévision pour le jour demandé, la réponse le dit.
 - « température extérieure » donnait celle des pièces. C'est maintenant un capteur dont le nom ou la pièce dit « extérieur » ou « dehors », sinon la météo.
 - « le portail et le garage sont fermés ? » oubliait le portail s'il n'était rangé dans aucune pièce, et le bilan de la maison ne signalait ni garage ni portail ouvert.
