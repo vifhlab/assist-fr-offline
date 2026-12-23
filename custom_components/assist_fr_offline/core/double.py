@@ -5,7 +5,7 @@ le salon et la cuisine seraient allumés. Mieux vaut ne rien faire et le dire.
 """
 import re
 
-from .resolver import tokens
+from .resolver import norm, tokens
 
 # Un verbe par ligne, à l'impératif puis à l'infinitif, sans accents
 VERBS = {form: forms.split()[0] for forms in (
@@ -32,8 +32,23 @@ def spoken(part):
     return said[start.end() if start else 0:].split()
 
 
-def two_actions(text):
-    """Vrai si deux morceaux de la phrase commencent par des verbes d'action différents."""
+# « à 40 % », « à 20 degrés », « à fond », mais pas « à 18 h » ni « dans 5 minutes »
+VALUE = re.compile(r"\b(?:a|au)(?: la)? (?:\d+(?:[.,]\d+)?(?![.,]?\d| ?(?:h|heures?|min|minutes?)\b)(?: ?(?:%|degres?|pourcents?|pour cents?))?"
+                   r"|fond|moitie|maximum|max|minimum)")
+
+
+def settings(text):
+    """« le salon à 40 % et la cuisine à 60 % » : un morceau de phrase par réglage, puis ce qui suit le dernier."""
+    said = norm(text.replace("°", " degres "))
+    ends = [m.end() for m in VALUE.finditer(said)]
+    return [said[a:b] for a, b in zip([0, *ends], [*ends, len(said)], strict=True)]
+
+
+def two_actions(text, several=False):
+    """Vrai si deux morceaux de la phrase commencent par des verbes d'action différents.
+
+    « several » : chaque réglage est lu à part, le même verbe peut donc revenir (« mets… à 40 % et mets… à 60 % »).
+    """
     seen = []
     for part in re.split(r"[;:!?]|[,.](?!\d)|\b(?:et|puis|ensuite)\b", text, flags=re.I):
         toks = spoken(part)
@@ -44,7 +59,7 @@ def two_actions(text):
         if seen and verb in SETTINGS and AGAIN.search(part):
             continue
         # « mets la clim à 20 et mets la lampe à 50 % » : le même verbe, mais deux réglages
-        if seen and (verb not in seen or verb in ("mets", "regle", "passe")):
+        if seen and (verb not in seen or (verb in ("mets", "regle", "passe") and not several)):
             return True
         seen.append(verb)
     return False

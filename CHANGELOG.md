@@ -17,6 +17,12 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 ### Corrigé
 
 - « ferme les volets du salon et de la chambre » pouvait oublier une pièce sans le dire, quand un seul des volets portait le nom de sa pièce (« Volet chambre »). De même, « éteins les lampes du salon » n'éteignait que la « Lampe salon » et laissait la « Lampe bleue » de la même pièce.
+- « quelle température dans le salon et la cuisine » ne donnait que les pièces qui ont un thermomètre, sans rien dire des autres. La réponse le dit maintenant, pour la température comme pour l'humidité.
+- « mets la lampe du salon à 40 % et celle de la cuisine à 60 % » mettait les deux à 40 %. Chaque réglage est appliqué à ce qu'il vise ; si l'un d'eux n'est pas compris, rien n'est fait.
+- Une pièce au nom long faisait oublier les autres : « la chambre d'amis et le salon » ne prenait que la chambre d'amis.
+- « le volet de la chambre d'amis » pouvait désigner le « Volet chambre » d'une autre pièce, et de deux appareils du même nom dans deux pièces, un seul était pris.
+- Le thermomètre d'un bureau était écarté des températures, à cause des lettres « eau » de son nom.
+- Une question de sécurité sur deux choses pouvait encore n'avoir qu'une réponse : « la fenêtre et la porte d'entrée sont fermées ? », « y a-t-il une fuite ou du gaz ? ». « la fenêtre du garage » donnait aussi la porte de garage, et « la porte du bureau », sans porte dans cette pièce, donnait toutes les autres.
 
 ## [0.5.1] - 2026-12-23
 

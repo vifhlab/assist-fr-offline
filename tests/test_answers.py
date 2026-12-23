@@ -101,7 +101,7 @@ class Readings:
         return {e: {"events": [{"start": d, "summary": s} for c, d, s in EVENTS if c == e and inside(d)]} for e in entity_ids}
 
 
-def ask(text, intent, house=HOUSE, conf=0.99, **changes):
+def ask(text, intent, house=HOUSE, conf=0.99, areas=AREAS, **changes):
     """Le plan pour une phrase. `changes` remplace l'état d'une entité : cover_essai_portail="open"."""
     classifier = FakeClassifier()
     classifier.table = {text: (intent, conf)}
@@ -114,7 +114,7 @@ def ask(text, intent, house=HOUSE, conf=0.99, **changes):
         }
         for e, state in house
     }
-    reg = {"areas": AREAS, "entities": [e for e in everything if e["domain"] in DOMAINS], "all": everything}
+    reg = {"areas": areas, "entities": [e for e in everything if e["domain"] in DOMAINS], "all": everything}
     return Brain(classifier).process(text, reg, states, io=Readings())
 
 
@@ -498,8 +498,12 @@ def test_garage_door_is_not_any_door() -> None:
         ("la porte d'entrée et la porte de garage sont fermées ?", "Porte d'entrée : fermée. Porte de garage : ouvert"),
         ("la porte d'entrée et la fenêtre sont fermées ?", "Porte d'entrée : fermée. Fenêtre chambre : ouverte"),
         ("la porte d'entrée, le portail et l'alarme ?", "Porte d'entrée : fermée. Portail : fermé. Centrale : désarmée"),
-        # la pièce vaut pour les deux : la phrase n'est pas découpée
-        ("la porte et la fenêtre de la chambre sont fermées ?", "Fenêtre chambre : ouverte"),
+        ("la fenêtre et la porte d'entrée sont fermées ?", "Fenêtre chambre : ouverte. Porte d'entrée : fermée"),
+        ("la serrure de l'entrée et le garage sont fermés ?", "Serrure entrée : verrouillée. Porte de garage : ouvert"),
+        ("y a-t-il une fuite ou du gaz ?", "Fuite cuisine : ALERTE. Je n'ai pas trouvé de détecteur de gaz."),
+        ("la porte du bureau et la porte d'entrée sont fermées ?", "Porte d'entrée : fermée. Je n'ai pas trouvé de porte."),
+        # la pièce vaut pour les deux ; elle n'a pas de porte, les autres portes sont donc données
+        ("la porte et la fenêtre de la chambre sont fermées ?", "Porte de garage : ouvert. Porte d'entrée : fermée. Fenêtre chambre : ouverte"),
     ],
 )
 def test_each_thing_named_has_its_answer(text, reply) -> None:
@@ -578,6 +582,55 @@ def test_two_actions_do_nothing(text) -> None:
 )
 def test_one_action_said_in_several_words(text) -> None:
     assert not two_actions(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "expected"),
+    [
+        ("mets la lampe du salon à 40 % et celle de la cuisine à 60 %", "set_brightness", [40, 60]),
+        ("mets la lampe du salon à 40 % et mets celle de la cuisine à fond", "set_brightness", [40, 100]),
+        ("mets le volet du salon à 40 % la cuisine à 60 %", "set_position", [40, 60]),
+        ("mets la clim du salon à 20,5 et le radiateur de la chambre à 18", "set_temperature", [20.5, 18]),
+    ],
+)
+def test_each_setting_has_its_value(text, intent, expected) -> None:
+    assert [next(iter(c["data"].values())) for c in ask(text, intent)["calls"]] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("mets la clim à 20 et la lampe du salon à 50 %", "set_temperature"),  # deux sortes de réglage
+        ("mets à 40 % la lampe du salon et à 60 % la lampe de la cuisine", "set_brightness"),
+        ("mets la lampe du salon à 40 % et la lampe du salon à 60 %", "set_brightness"),
+        ("mets la lampe du salon à 40 % et celle du grenier à 60 %", "set_brightness"),
+    ],
+)
+def test_settings_are_all_or_nothing(text, intent) -> None:
+    out = ask(text, intent)
+    assert not out.get("calls") and "un par un" in out["reply"]
+
+
+def test_hour_is_not_a_second_setting() -> None:
+    assert len(ask("mets la lampe du salon à 40 % à 18 h", "set_brightness")["calls"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("quelle température dans le salon et la chambre", "Salon 20.5, Chambre 18"),
+        ("quelle température dans le salon et la cuisine", "Salon : 20.5 °C, pas de thermomètre pour Cuisine"),
+        ("quelle température dans la cuisine", "Pas de thermomètre pour Cuisine."),
+    ],
+)
+def test_every_room_asked_has_its_temperature(text, reply) -> None:
+    assert ask(text, "query_temperature")["reply"] == reply
+
+
+def test_office_is_not_water() -> None:
+    """« eau » écarte la sonde du chauffe-eau, pas le bureau."""
+    house = [*HOUSE, (ent("sensor.essai_t_bureau", "Thermomètre bureau", "bureau", **CELSIUS), "19")]
+    assert ask("quelle température dans le bureau", "query_temperature", house)["reply"] == "Bureau : 19 °C"
 
 
 def test_plural_is_the_whole_room() -> None:

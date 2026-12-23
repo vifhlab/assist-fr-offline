@@ -7,8 +7,8 @@ pour les lectures (heure, météo, listes, agendas), et rend un plan que l'appel
 import re
 
 from . import readers as R
-from .double import two_actions
-from .resolver import STOP, TYPE_OF, hvac_mode, norm, resolve, tok_match, tokens
+from .double import settings, two_actions
+from .resolver import INTENT_DOMAINS, STOP, TYPE_OF, find_areas, hvac_mode, norm, resolve, tok_match, tokens
 from .unknown import as_written, unknown_words
 
 ACTION_SERVICE = {
@@ -182,6 +182,19 @@ def step(domain, service, value, before, sign, attrs):
     return "media_player.volume_set", {"volume_level": round(value / 100, 2)}
 
 
+SETTERS = {"set_brightness", "set_position", "set_temperature", "set_volume"}
+
+
+class Known:
+    """Intention déjà connue, pour relire un morceau de la même phrase."""
+
+    def __init__(self, top):
+        self.top = top
+
+    def classify(self, _text):
+        return self.top
+
+
 class Brain:
     """Assemble le classifieur (fourni par l'appelant) et les règles."""
 
@@ -192,17 +205,45 @@ class Brain:
     def classify(self, text):
         return self.classifier.classify(text)
 
+    def each_setting(self, each, rest, top, reg, states, threshold, out):
+        """« mets le salon à 40 % et la cuisine à 60 % » : chaque réglage est cherché à part. Tout est fait, ou rien."""
+        intent = top[0][0]
+        same = Brain(Known(top))
+        rooms = {t for a in reg["areas"] for n in [a["name"], *a.get("aliases", [])] for t in tokens(n)}
+        first, calls = [], []
+        for part in each:
+            kinds = [t for t in tokens(part) if t in TYPE_OF and t not in rooms]
+            first = first or kinds
+            if kinds and not {TYPE_OF[t] for t in kinds} & set(INTENT_DOMAINS.get(intent, [])):
+                break
+            # « et celle de la cuisine à 60 % » : le type d'appareil a été dit au premier réglage
+            plan = same.process(part if kinds else " ".join([*first, part]), reg, states, threshold)
+            if plan.get("ask") or not plan.get("calls"):
+                break
+            calls += plan["calls"]
+        else:
+            ids = [c["entity_id"] for c in calls]
+            if len(set(ids)) == len(ids) and not find_areas(tokens(rest), reg["areas"]):
+                out["entities"] = ids
+                return finish(out, calls, [], [], reg, states)
+        out.update(handled=True, reply="Je n'ai pas su faire tous ces réglages : demande-les un par un. Je n'ai rien fait.")
+        return out
+
     def process(self, text, reg, states, threshold=0.85, io=None):
         top = self.classify(text)
         intent, conf = top[0]
         out = {"text": text, "intent": intent, "confidence": round(conf, 3), "alternatives": top[1:], "handled": False}
-        if two_actions(text):
+        *each, rest = settings(text)
+        several = len(each) > 1 and intent in SETTERS
+        if two_actions(text, several):
             out.update(handled=True, reply="Une seule action à la fois, s'il te plaît : je n'ai rien fait.")
             return out
         need = 0.6 if intent in SAFE else (max(threshold, 0.95) if intent in ALARM else threshold)
         if intent == "unknown" or conf < need:
             out["reason"] = "inconnu ou confiance faible"
             return out
+        if several:
+            return self.each_setting(each, rest, top, reg, states, threshold, out)
         reply = None
         try:
             if intent == "help":

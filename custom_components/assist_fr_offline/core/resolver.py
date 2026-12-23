@@ -131,14 +131,22 @@ def find_areas(toks, areas):
         for n in [a["name"]] + a.get("aliases", []):
             sc = phrase_score(n, toks)
             if sc >= 0.99 or (sc >= 0.85 and len(tokens(n)) == 1):
-                found.append((sc, len(tokens(n)), a["id"]))
+                found.append((sc, len(tokens(n)), a["id"], {t for t in tokens(n) if t not in STOP}))
                 break
     if not found:
         return []
-    # garder les zones les plus spécifiques (chambre d'amis > chambre)
+    # Les plus précises d'abord : dans « chambre d'amis », « chambre » ne désigne pas une autre pièce. Une pièce compte si
+    # au moins un de ses mots ne sert pas déjà à une plus précise (« la chambre d'amis et la chambre », « ... et le salon »).
     found.sort(key=lambda x: (-x[1], -x[0]))
-    best = found[0]
-    return [f[2] for f in found if f[1] == best[1] and f[0] >= best[0] - 0.01]
+    kept, used = [], set()
+    for f in found:
+        at = {i for i, t in enumerate(toks) for w in f[3] if tok_match(w, t)}
+        if at - used or any(f[3] == k[3] for k in kept):
+            kept.append(f)
+            own = [next((i for i in sorted(at - used) if tok_match(w, toks[i])), None) for w in f[3]]
+            used |= {i for i in own if i is not None}
+    best = max(f[0] for f in kept)
+    return [f[2] for f in kept if f[0] >= best - 0.01]
 
 
 def number(text, names=()):
@@ -187,6 +195,7 @@ def resolve(text, intent, reg):
     # 1) correspondance par nom ou alias
     scored = []
     area_words = set()
+    rooms = {a["id"]: {t for t in tokens(a["name"]) if t not in STOP} for a in areas}
     for a in areas:
         if a["id"] in area_ids:
             for n in [a["name"]] + a.get("aliases", []):
@@ -200,7 +209,9 @@ def resolve(text, intent, reg):
             if all(t in TYPE_OF or t in area_words for t in nt) and not any(t in TYPE_OF for t in nt):
                 sc = 0.0
             best = max(best, sc)
-        if best >= 0.8:
+        # « Volet chambre », dans la pièce Chambre, n'est pas « le volet de la chambre d'amis »
+        elsewhere = area_ids and e.get("area") in rooms and e["area"] not in area_ids and rooms[e["area"]] <= set(tokens(e["name"]))
+        if best >= 0.8 and not elsewhere:
             scored.append((best, e))
     picked = []
     if scored:
@@ -220,12 +231,11 @@ def resolve(text, intent, reg):
                         wanted += [e["entity_id"] for e in cands if e.get("area") == a]
                 picked = [e for e in cands if e["entity_id"] in wanted]
         # même nom sur plusieurs domaines (lampe + son relais) : garder le domaine préféré
-        byname = {}
+        first = {}
         for e in picked:
             k = norm(e["name"])
-            if k not in byname or doms.index(e["domain"]) < doms.index(byname[k]["domain"]):
-                byname[k] = e
-        picked = list(byname.values())
+            first[k] = min(first.get(k, len(doms)), doms.index(e["domain"]))
+        picked = [e for e in picked if doms.index(e["domain"]) == first[norm(e["name"])]]
     elif area_ids:
         picked = [e for e in cands if e.get("area") in area_ids]
         if not types and intent in ("turn_on", "turn_off"):
@@ -242,8 +252,10 @@ def resolve(text, intent, reg):
     for g in SYN:
         if tw & g and len(picked) > 1:
             named_g = [e for e in picked if any(set(tokens(n)) & g for n in [e["name"]] + e.get("aliases", []))]
+            # pièce par pièce : « les volets du salon et de la chambre » prend les stores de celle qui n'a que des stores
+            served = {e.get("area") for e in named_g}
             if named_g:
-                picked = named_g
+                picked = [e for e in picked if e in named_g or (e.get("area") in area_ids and e.get("area") not in served)]
     if not picked and not area_ids and not types and "tout" in toks and intent in ("turn_on", "turn_off"):
         picked = [e for e in cands if e["domain"] == "light"]
     if not picked and not area_ids and not types and intent in ("list_on", "list_off"):

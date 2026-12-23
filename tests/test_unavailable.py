@@ -37,7 +37,7 @@ def test_unavailable_thermometer(text, pairs, reply) -> None:
 
 
 def test_nothing_to_read_when_no_sensor() -> None:
-    assert ask("température du salon", "query_temperature", thermo("chambre", "20"))["reason"] == "rien trouvé à lire"
+    assert ask("température du salon", "query_temperature", thermo("chambre", "20"))["reply"] == "Pas de thermomètre pour Salon."
 
 
 def test_unavailable_state_is_in_french() -> None:
