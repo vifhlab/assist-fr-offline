@@ -78,3 +78,26 @@ jobs:
         if: matrix.homeassistant == 'derniere'
         continue-on-error: ${{ github.event_name != 'schedule' }}
         run: python -m pytest -q -p tests.deprecations
+
+  # La nuit et avant chaque publication : une faille peut être annoncée sans que le code ait changé.
+  failles:
+    name: Failles connues des dépendances (pip-audit)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Contrôler les versions que Home Assistant installe
+        env:
+          LISTE: ${{ needs.versions.outputs.liste }}
+        run: |
+          pip install --quiet pip-audit==2.10.1
+          jq -r '.[].version' <<< "$LISTE" | xargs python .github/scripts/failles.py
