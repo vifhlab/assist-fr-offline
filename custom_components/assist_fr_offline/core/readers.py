@@ -40,6 +40,7 @@ SEC_NAMES = {"portail": "portail", "porte": "porte", "portes": "porte", "garage"
              "fenetres": "fenêtre", "baie": "baie vitrée", "velux": "velux", "serrure": "serrure", "verrou": "serrure",
              "fumee": "détecteur de fumée", "incendie": "détecteur de fumée", "gaz": "détecteur de gaz", "fuite": "détecteur de fuite",
              "inondation": "détecteur de fuite", "monoxyde": "détecteur de monoxyde de carbone"}
+GARAGE_DOOR = re.compile(r"\bportes? (de |du |d )?garages?\b")
 NO_STATE = {"unavailable": "indisponible", "unknown": "état inconnu"}
 ALARM_FR = {**NO_STATE, "disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
             "armed_vacation": "armée (vacances)", "armed_custom_bypass": "armée (perso)", "triggered": "DÉCLENCHÉE", "pending": "en attente",
@@ -270,7 +271,7 @@ def sec_state(e, s):
 def not_found(toks):
     """Phrase qui dit ce que la maison n'a pas, ou None si la demande ne nomme rien de connu."""
     names = list(dict.fromkeys(SEC_NAMES[t] for t in toks if t in SEC_NAMES))
-    if "porte de garage" in names and re.search(r"\bportes? (de |du |d )?garage\b", " ".join(toks)):
+    if GARAGE_DOOR.search(" ".join(toks)):
         names = [n for n in names if n != "porte"]
     if any(t.startswith("alarm") for t in toks):
         names.append("alarme")
@@ -288,6 +289,9 @@ def query_security(text, reg, states):
     want_dc = set()
     for t in toks:
         want_dc |= SEC_WORDS.get(t, set())
+    # « la porte de garage » ne désigne pas la porte d'entrée, sauf si la phrase parle aussi d'une autre porte
+    rest, found = GARAGE_DOOR.subn(" ", " ".join(toks))
+    garage_only = bool(found) and not {"porte", "portes"} & set(rest.split())
 
     def kind(e):
         if e["domain"] == "alarm_control_panel":
@@ -306,7 +310,8 @@ def query_security(text, reg, states):
     if want_alarm and not want_dc:
         sel = [e for k, e in cands if k == "alarm"]
     elif want_dc:
-        sel = [e for k, e in cands if k in want_dc]
+        sel = [e for k, e in cands if k in want_dc and not (
+            garage_only and k in ("door", "opening") and "garage" not in ent_tokens(reg, e, states, False))]
     else:
         sel = [e for k, e in cands if k in ("alarm", "door", "window", "garage_door", "gate", "smoke", "moisture", "gas")]
     if area_ids:
@@ -327,8 +332,14 @@ def query_security(text, reg, states):
         sel = with_area
     if not sel:
         # un portail suivi par un simple capteur d'ouverture n'a pas la catégorie attendue, mais son nom le dit
-        asked = {t for t in toks if t in SEC_NAMES}
-        sel = [e for e in reg["all"] if not e["technical"] and (kind(e) or e["domain"] == "cover") and asked & set(tokens(e["name"]))]
+        asked = {t for t in toks if t in SEC_NAMES} - ({"porte", "portes"} if garage_only else set())
+
+        def opens(e):
+            if e["domain"] == "cover":
+                return states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") in (None, "door", "gate", "garage")
+            return kind(e) in ("door", "opening", "garage_door", "lock")
+
+        sel = [e for e in reg["all"] if not e["technical"] and opens(e) and asked & set(tokens(e["name"]))]
     if not sel:
         return not_found(toks)
     plural = any(t.endswith("s") and t in SEC_WORDS for t in toks) or not want_dc

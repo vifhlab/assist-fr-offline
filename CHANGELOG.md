@@ -4,6 +4,12 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.1-beta.3] - 2026-12-23
+
+### Corrigé
+
+- « la porte de garage est fermée ? » dans une maison qui n'en a pas donnait l'état de la porte d'entrée. La réponse est maintenant « Je n'ai pas trouvé de porte de garage. ». Une porte de garage suivie par un simple capteur de porte est reconnue d'après son nom ou sa pièce.
+
 ## [0.5.1-beta.2] - 2026-12-23
 
 ### Corrigé
@@ -100,7 +106,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.2...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.3...HEAD
+[0.5.1-beta.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.2...0.5.1-beta.3
 [0.5.1-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.1...0.5.1-beta.2
 [0.5.1-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1-beta.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0

@@ -475,6 +475,20 @@ def test_gate_known_by_its_name_only() -> None:
         assert ask("le portail est ouvert ?", "query_security", [(entity, state)])["reply"].startswith("Portail : ouvert")
 
 
+def test_garage_door_is_not_any_door() -> None:
+    front = (ent("binary_sensor.essai_entree", "Porte d'entrée", "salon", device_class="door"), "off")
+    smoke = (ent("binary_sensor.essai_fumee", "Fumée garage", "garage", device_class="smoke"), "off")
+    question = "la porte de garage est fermée ?"
+    assert ask(question, "query_security", [front, smoke])["reply"] == "Je n'ai pas trouvé de porte de garage."
+    assert ask("le garage est fermé ?", "query_security", [front, smoke])["reply"] == "Je n'ai pas trouvé de porte de garage."
+    # suivie par un simple capteur de porte, reconnue à son nom ou à sa pièce
+    for name, area in (("Porte garage", None), ("Porte", "garage")):
+        door = (ent("binary_sensor.essai_garage", name, area, device_class="door"), "on")
+        assert ask(question, "query_security", [front, smoke, door])["reply"] == f"{name} : ouverte"
+    # deux portes demandées : l'autre n'est pas oubliée
+    assert ask("la porte d'entrée et la porte de garage sont fermées ?", "query_security", [front])["reply"] == "Porte d'entrée : fermée"
+
+
 def test_failed_reading_is_not_fatal(monkeypatch) -> None:
     def broken(self, *args):
         raise TimeoutError("trop long")
