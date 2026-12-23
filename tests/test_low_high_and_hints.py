@@ -6,6 +6,8 @@ from random import Random
 
 import pytest
 
+from custom_components.assist_fr_offline.core.resolver import number
+
 from .test_answers import ask, calls
 from .test_unknown import ent
 
@@ -139,3 +141,15 @@ def test_locked_is_read_on_the_lock(key) -> None:
 def test_someone_unknown_is_said(text, reply) -> None:
     people = [({**ent("person.essai_z", "Zoé"), "aliases": ["Chouquette"]}, "home"), (ent("person.essai_t", "Tom"), "not_home")]
     assert ask(text, "query_presence", house=people)["reply"] == reply
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("passe le thermostat de la chambre 1 à 21", 21), ("passe le thermostat de la chambre 1 a 21 please", 21), ("thermostat 2 sur 19,5", 19.5),
+        ("mets à 21 le thermostat 1", 21), ("mets 21 dans la chambre 1", 21), ("mets la chambre 1 à 21 à 8 heures", 21), ("baisse le radiateur 3 de 2", 2),
+        ("mets à 8 le thermostat 1 à 21 degrés", 21), ("thermostat 19", 19),
+    ],
+)
+def test_the_value_follows_its_preposition(text, value) -> None:
+    assert number(text)[0] == value

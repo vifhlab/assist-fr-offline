@@ -12,6 +12,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 - La question posée avant une action sensible suit la même forme : « J'ouvre le portail : tu confirmes ? », au lieu de « Ouvrir Portail : tu confirmes ? ».
 - L'action `process` remplit `confirm` pour toutes les commandes, et non plus seulement pour les listes, les scènes, les scripts et l'alarme. Le texte de `confirm` et de `confirm_question` change : une automatisation qui compare ce texte est à adapter.
 
+### Corrigé
+
+- « Passe le thermostat de la chambre 1 à 21 » réglait sur 1 °C quand la pièce s'appelle seulement « Chambre » : la valeur est maintenant le nombre qui suit « à », « sur » ou « de ».
+
 ## [0.5.6-beta.1] - 2026-12-23
 
 ### Ajouté

@@ -326,7 +326,8 @@ def number(text, names=()):
     """Le nombre demandé et le mot qui le précède : (20.0, "a") pour « à 20 », (None, None) sans nombre.
 
     Un numéro qui fait partie d'un nom d'appareil ou de pièce (« lampe 2 ») ne compte pas. Un nombre suivi de « % »
-    ou de « degrés » passe avant les autres, une heure ou une durée après.
+    ou de « degrés » passe avant les autres, puis celui qui suit « à », « sur » ou « de » (« la chambre 1 à 21 »), une
+    heure ou une durée en dernier.
     """
     toks = norm(re.sub(r"(\d)\s*(%|°)", r"\1 \2 ", text).replace("°", " degres ")).split()
     known = [tokens(n) for n in names]
@@ -340,7 +341,7 @@ def number(text, names=()):
         elif any((before, t) in pairwise(n) for n in known):
             continue
         else:
-            rank = 2 if re.match(r"(h|heures?|min|minutes?|secondes?)( |$)", after) else 1
+            rank = 3 if re.match(r"(h|heures?|min|minutes?|secondes?)( |$)", after) else 1 if before in ("a", "au", "sur", "de") else 2
         found.append((rank, i, float(t.replace(",", ".")), before))
     return min(found)[2:] if found else (None, None)
 
