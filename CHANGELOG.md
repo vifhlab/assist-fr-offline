@@ -4,6 +4,12 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.3-beta.1] - 2026-12-23
+
+### Ajouté
+
+- L'intégration s'installe à partir de Home Assistant 2025.12, au lieu de 2026.11. Elle fonctionne de la même façon sur ces versions. Jusqu'à la 2026.2, elle n'a pas d'icône et le modèle fait partie des sauvegardes. Avant la 2026.11, l'installation passe par HACS.
+
 ## [0.5.2] - 2026-12-23
 
 Essayée d'abord en deux versions bêta, 0.5.2-beta.1 et 0.5.2-beta.2.
@@ -125,6 +131,7 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
 [Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...HEAD
+[0.5.3-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...0.5.3-beta.1
 [0.5.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0

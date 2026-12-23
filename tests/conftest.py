@@ -1,5 +1,21 @@
 """Outils communs aux tests."""
+import importlib
+import sys
+
 import pytest
+
+try:
+    import pytest_homeassistant  # noqa: F401
+except ModuleNotFoundError:
+    # Avant Home Assistant 2026.11, le greffon de test portait un autre nom.
+    OLD_PLUGIN = "pytest_homeassistant_custom_component"
+    for part in ("", ".common", ".test_util", ".test_util.aiohttp"):
+        sys.modules["pytest_homeassistant" + part] = importlib.import_module(OLD_PLUGIN + part)
+
+    @pytest.fixture(autouse=True)
+    def _find_integration(enable_custom_integrations):
+        """L'ancien greffon ne cherche l'intégration dans custom_components que si on le demande."""
+
 
 from custom_components.assist_fr_offline import engine
 

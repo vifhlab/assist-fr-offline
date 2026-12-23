@@ -29,8 +29,8 @@ class DownloadError(ModelError):
 
 
 def model_dir(hass: HomeAssistant, model: str) -> Path:
-    """Dossier du modèle : dans le cache de Home Assistant, donc hors des sauvegardes."""
-    return Path(hass.config.cache_path(DOMAIN, model))
+    """Dossier du modèle : dans le cache de Home Assistant, donc hors des sauvegardes depuis la 2026.3."""
+    return Path(hass.config.path(".cache", DOMAIN, model))  # config.cache_path n'existe que depuis la 2026.3
 
 
 def sha256_file(path: Path) -> str:
