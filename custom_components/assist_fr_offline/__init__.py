@@ -27,10 +27,12 @@ from .const import (
     ATTR_TEXT,
     ATTR_THRESHOLD,
     CONF_CONFIRM,
+    CONF_HAND_OVER,
     CONF_LOG_MISSED,
     CONF_MODEL,
     CONF_THRESHOLD,
     DEFAULT_CONFIRM,
+    DEFAULT_HAND_OVER,
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
     DOMAIN,
@@ -96,6 +98,10 @@ class Runtime:
     @property
     def confirm_sensitive(self) -> bool:
         return bool(self.entry.options.get(CONF_CONFIRM, DEFAULT_CONFIRM))
+
+    @property
+    def hand_over(self) -> bool:
+        return bool(self.entry.options.get(CONF_HAND_OVER, DEFAULT_HAND_OVER))
 
     @property
     def log_missed(self) -> bool:

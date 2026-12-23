@@ -16,7 +16,7 @@ L'intégration lit une phrase, reconnaît la demande, trouve les appareils conce
 | « ferme les volets de la chambre » | Les volets se ferment |
 | « il fait combien dans le bureau ? » | La température est donnée en réponse |
 | « ajoute du pain à la liste de courses » | Le pain est ajouté à la liste |
-| « mets un minuteur de dix minutes » | Refus : les minuteurs sont hors du champ |
+| « mets un minuteur de dix minutes » | Pas compris : les minuteurs sont hors du champ |
 
 **[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : elle montre ce que le modèle comprend, sans rien piloter et sans envoyer les phrases.
 
@@ -52,7 +52,7 @@ Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres 
 - Pas de conversation libre : une phrase reçoit une seule intention. Deux actions différentes (« allume le salon et ferme les volets ») donnent « Une seule action à la fois », et rien n'est fait. Une même action sur plusieurs pièces (« ferme les volets du salon et de la chambre ») est comprise. Un réglage différent par pièce aussi (« mets la lampe du salon à 40 % et celle de la cuisine à 60 % »). Seules les questions de sécurité peuvent porter sur plusieurs choses (« la porte d'entrée et le garage sont fermés ? »).
 - Pas d'action pour plus tard : « ferme les volets dans 10 minutes » ou « à 18 h » est refusé, et rien n'est fait. « Ce soir » n'est pas pris pour une heure : l'action est faite tout de suite.
 - Français uniquement.
-- Quand elle ne comprend pas, elle le dit et ne fait rien. Elle ne passe pas la main à un autre agent : c'est à régler dans une automatisation si besoin (voir plus bas).
+- Quand elle ne comprend pas, elle le dit et ne fait rien. Une option permet de laisser Home Assistant essayer à son tour (voir [Les façons de l'utiliser](#les-façons-de-lutiliser)).
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
@@ -78,13 +78,14 @@ Copier le dossier `custom_components/assist_fr_offline` dans le dossier `custom_
 
 [![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
-Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Quatre réglages :
+Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Cinq réglages :
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
 | Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
+| Passer à Home Assistant les phrases non comprises | Désactivé | Home Assistant essaie à son tour ce que l'intégration n'a pas compris (voir [Les façons de l'utiliser](#les-façons-de-lutiliser)) |
 | Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
 Ces réglages se changent ensuite dans les options de l'intégration.
@@ -92,6 +93,44 @@ Ces réglages se changent ensuite dans les options de l'intégration.
 L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Il est retiré avec l'intégration.
 
 Pour garder un assistant existant, y choisir « Assist FR hors ligne » comme agent de conversation.
+
+## Les façons de l'utiliser
+
+Le modèle, le choix des appareils et les refus sont les mêmes partout. Ce qui change :
+
+| | Assist (fenêtre, application, voix) | Automatisation avec `conversation.process` | Automatisation avec `assist_fr_offline.process` |
+| --- | --- | --- | --- |
+| Pour quoi | L'usage de tous les jours | Envoyer une phrase et renvoyer la réponse, depuis une messagerie par exemple | Savoir ce qui serait fait, ou garder la main sur l'exécution |
+| Ce qu'il faut régler | Choisir l'assistant « Assist FR hors ligne », ou le définir comme préféré | `agent_id: conversation.assist_fr_hors_ligne` | Rien |
+| Agit | Oui | Oui | Seulement avec `execute: true` |
+| Demande confirmation avant une action sensible | Oui | Oui, avec le même `conversation_id` pour la réponse | Non, mais rend la question à poser |
+| Peut passer la main à Home Assistant | Oui, avec l'option | Oui, avec l'option | Non, à faire dans l'automatisation |
+
+L'action `conversation.process` ne suit pas l'assistant préféré : sans `agent_id`, c'est l'agent d'origine de Home Assistant qui répond.
+
+```yaml
+action: conversation.process
+data:
+  text: "{{ phrase }}"
+  agent_id: conversation.assist_fr_hors_ligne
+  conversation_id: "{{ conversation }}"  # facultatif : le même d'une phrase à l'autre, pour pouvoir répondre « oui »
+response_variable: reponse
+```
+
+La réponse à dire est dans `reponse.response.speech.plain.speech`.
+
+### Avec les phrases d'origine de Home Assistant
+
+Deux réglages permettent de garder aussi les phrases que Home Assistant connaît déjà, et celles ajoutées à la main :
+
+| Réglage | Qui essaie en premier | Limite |
+| --- | --- | --- |
+| **Passer à Home Assistant les phrases non comprises** (options de l'intégration), conseillé | L'intégration | Home Assistant agit sans confirmation, mais ne reçoit jamais une action sur une alarme, une serrure, une porte, un portail, un garage, une caméra ou une sirène |
+| **Préférer gérer les commandes localement** (réglages de l'assistant) | Home Assistant | Ce qu'il comprend échappe aux garde-fous de l'intégration : ni confirmation, ni refus de deux actions, ni journal |
+
+Dans les deux cas, les phrases d'origine doivent être dites comme Home Assistant les attend. Une phrase que l'intégration refuse exprès (deux actions, une heure, un mot introuvable) n'est pas passée à Home Assistant. Les minuteurs ne marchent que sur un appareil vocal qui les gère.
+
+Dans Assist, une automatisation déclenchée par une phrase passe toujours avant l'intégration, sans rien régler.
 
 ## Le modèle
 
@@ -105,7 +144,7 @@ Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline
 
 La carte « Informations sur le service », sur la page de l'intégration, montre le modèle qui répond en ce moment et sa version, par exemple « Modèle actif : Complet fp32 (version 1.0) », puis la version de l'intégration. Pendant un changement de version, elle garde l'ancien jusqu'à ce que le nouveau soit en service. Tant qu'aucun modèle ne répond, elle n'indique que l'auteur et la version de l'intégration.
 
-En cas de problème, « Télécharger les diagnostics », sur cette même carte, donne un fichier à joindre au ticket : versions, modèle choisi, modèle qui répond, seuil, réglages de la confirmation et du journal, nombre de phrases ratées et dernière erreur de chargement. L'intégration n'y met ni phrase, ni nom d'appareil. Home Assistant y ajoute ses propres informations, dont le fuseau horaire et la liste des intégrations personnalisées installées.
+En cas de problème, « Télécharger les diagnostics », sur cette même carte, donne un fichier à joindre au ticket : versions, modèle choisi, modèle qui répond, seuil, réglages de la confirmation, du passage à Home Assistant et du journal, nombre de phrases ratées et dernière erreur de chargement. L'intégration n'y met ni phrase, ni nom d'appareil. Home Assistant y ajoute ses propres informations, dont le fuseau horaire et la liste des intégrations personnalisées installées.
 
 ### Quelle version choisir
 
@@ -165,7 +204,7 @@ La réponse :
 
 Cette action n'attend pas de réponse : avec `execute: true`, une action sensible est exécutée sans confirmation. Pour en demander une, l'appeler sans `execute` et poser soi-même `confirm_question`.
 
-Exemple d'automatisation qui essaie cette intégration puis passe la main à l'agent d'origine de Home Assistant quand elle ne comprend pas :
+Exemple d'automatisation qui passe la main à l'agent d'origine de Home Assistant quand l'intégration ne comprend pas. Ici, rien n'écarte les actions sensibles, ni d'un côté ni de l'autre :
 
 ```yaml
 actions:
@@ -196,7 +235,7 @@ Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont da
 
 Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. À l'inverse, « désarme l'alarme jardin », sans « du », peut ne pas être comprise : rien n'est fait. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
 
-La confirmation ne vaut que pour l'agent de conversation. Une automatisation qui l'appelle en une seule fois (`conversation.process`) ne peut pas répondre « oui » : il faut alors désactiver l'option, ou garder le même `conversation_id` pour envoyer la réponse. L'action `assist_fr_offline.process` n'est pas concernée.
+La confirmation ne vaut que pour l'agent de conversation. Dans une automatisation, voir [Les façons de l'utiliser](#les-façons-de-lutiliser).
 
 Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allume la lampe du bureau » donne « Je n'ai pas trouvé « bureau ». Tu veux dire Lampe du salon ? ». Cette vérification se fonde sur la place des mots dans la phrase : elle peut poser une question de trop, ou laisser passer un mot inconnu placé ailleurs. Donner les bons noms, pièces et alias dans Home Assistant évite l'essentiel.
 
@@ -204,7 +243,7 @@ Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allum
 
 Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
 
-Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases refusées, avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Celles reçues par l'action `process` y sont notées aussi, même sans `execute`. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes.
+Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases non comprises, même si Home Assistant a pris le relais, ou avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Celles reçues par l'action `process` y sont notées aussi, même sans `execute`. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes.
 
 Pour le télécharger, ouvrir les options de l'intégration : le lien est en haut, réservé aux administrateurs et valable dix minutes. Ce fichier est séparé des diagnostics exprès, car il contient des phrases dites ou écrites dans la maison. Le relire avant de le partager, et ne pas le joindre tel quel à un ticket GitHub, qui est public.
 

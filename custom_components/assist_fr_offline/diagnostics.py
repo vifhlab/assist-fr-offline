@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AssistF
         "active_model": runtime.active,
         "threshold": runtime.threshold,
         "confirm_sensitive": runtime.confirm_sensitive,
+        "hand_over": runtime.hand_over,
         "log_missed": runtime.log_missed,
         "missed_phrases_count": len(await runtime.missed.async_list()),
         "loading": runtime.loading is not None and not runtime.loading.done(),

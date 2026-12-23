@@ -15,6 +15,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import AssistFrConfigEntry, Runtime
 from .const import CONFIRM_DELAY, DOMAIN
 from .core.resolver import norm
+from .handover import async_ask_home_assistant
 from .snapshot import ASSISTANT
 
 # Réponse entière à une demande de confirmation : « oui », « ok vas-y », « non merci »… Toute autre phrase annule la demande.
@@ -48,14 +49,19 @@ class AssistFrConversationEntity(conversation.ConversationEntity):
     async def _async_handle_message(self, user_input: ConversationInput, chat_log: ChatLog) -> ConversationResult:
         response = intent.IntentResponse(language=user_input.language)
         ask = False
+        native = None
         try:
             plan = await self._async_answer(user_input.text, chat_log.conversation_id)
             if plan is None:
                 plan = self._ask_first(await self._runtime.async_plan(user_input.text), chat_log.conversation_id)
+            if self._runtime.hand_over and not plan.get("handled"):
+                native = await async_ask_home_assistant(self.hass, user_input, chat_log, plan)
         except HomeAssistantError as err:
             response.async_set_error(intent.IntentResponseErrorCode.UNKNOWN, str(err))
             plan = None
-        if plan is None:
+        if native is not None:
+            response = native
+        elif plan is None:
             pass
         elif plan.get("calls"):
             failures = await self._runtime.async_execute(plan, user_input.context)

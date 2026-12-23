@@ -9,6 +9,7 @@ DATA_ASSISTANT = "assistant"  # identifiant de l'assistant vocal créé, ou None
 CONF_THRESHOLD = "threshold"
 CONF_CONFIRM = "confirm_sensitive"
 CONF_LOG_MISSED = "log_missed"
+CONF_HAND_OVER = "hand_over"
 DEFAULT_MODEL = "complet"
 DEFAULT_THRESHOLD = 0.85
 DEFAULT_CONFIRM = True
@@ -16,6 +17,7 @@ DEFAULT_CONFIRM = True
 # personne n'est enregistré sans avoir vu la case.
 DEFAULT_LOG_MISSED = True
 UNSET_LOG_MISSED = False
+DEFAULT_HAND_OVER = False
 CONFIRM_DELAY = 60  # secondes pour répondre « oui » à une demande de confirmation
 MAX_MISSED = 500  # phrases gardées dans le journal des phrases ratées
 MAX_TOKENS = 64

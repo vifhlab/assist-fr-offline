@@ -138,7 +138,7 @@ async def test_options_form(hass: HomeAssistant, setup) -> None:  # noqa: F811
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     form = await hass.config_entries.options.async_init(entry.entry_id)
     done = await hass.config_entries.options.async_configure(form["flow_id"], {"model": "complet", "threshold": 0.85, "log_missed": True})
-    assert done["data"] == {"model": "complet", "threshold": 0.85, "confirm_sensitive": True, "log_missed": True}
+    assert done["data"] == {"model": "complet", "threshold": 0.85, "confirm_sensitive": True, "hand_over": False, "log_missed": True}
 
 
 async def test_download_from_the_options(hass: HomeAssistant, portail, hass_client_no_auth, hass_client, hass_admin_user) -> None:

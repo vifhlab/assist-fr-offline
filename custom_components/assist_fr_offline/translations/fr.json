@@ -8,12 +8,14 @@
           "model": "Modèle",
           "threshold": "Confiance minimale pour agir",
           "confirm_sensitive": "Demander confirmation avant une action sensible",
+          "hand_over": "Passer à Home Assistant les phrases non comprises",
           "log_missed": "Garder un journal des phrases ratées"
         },
         "data_description": {
           "model": "Modèles en version {version}. Entre parenthèses, la mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95.",
           "confirm_sensitive": "Alarme, serrures, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène : l'agent demande « tu confirmes ? » et attend un « oui ». L'action assist_fr_offline.process n'est pas concernée.",
+          "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles que tu as ajoutées. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
           "log_missed": "Note sur cette machine les phrases non comprises (500 au plus, codes masqués). Elles ne sont jamais envoyées, mais font partie des sauvegardes de Home Assistant. Pour les lire ou les effacer : l'action assist_fr_offline.missed_phrases."
         }
       }
@@ -30,12 +32,14 @@
           "model": "Modèle",
           "threshold": "Confiance minimale pour agir",
           "confirm_sensitive": "Demander confirmation avant une action sensible",
+          "hand_over": "Passer à Home Assistant les phrases non comprises",
           "log_missed": "Garder un journal des phrases ratées"
         },
         "data_description": {
           "model": "Modèles en version {version}. Entre parenthèses, la mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95.",
           "confirm_sensitive": "Alarme, serrures, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène : l'agent demande « tu confirmes ? » et attend un « oui ». L'action assist_fr_offline.process n'est pas concernée.",
+          "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles que tu as ajoutées. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
           "log_missed": "Note sur cette machine les phrases non comprises (500 au plus, codes masqués). Elles ne sont jamais envoyées, mais font partie des sauvegardes de Home Assistant. Pour les lire ou les effacer : l'action assist_fr_offline.missed_phrases."
         }
       }
