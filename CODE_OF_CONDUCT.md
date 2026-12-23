@@ -18,7 +18,7 @@ Ces règles valent partout où l'on échange sur ce projet : tickets, propositio
 ## Signaler un problème
 
 - **Au projet, en privé** : ouvrir [un signalement privé](https://github.com/vifhlab/assist-fr-offline/security/advisories/new) et commencer le titre par « Conduite ». Ce formulaire sert d'abord aux failles de sécurité, mais son contenu n'est visible que par la personne qui signale et les mainteneurs. Indiquer le lien du message concerné et ce qui s'est passé.
-- **À GitHub** : utiliser « Report content » dans le menu du message, ou [le formulaire de signalement](https://github.com/contact/report-abuse). C'est la voie à prendre si le mainteneur est en cause.
+- **À GitHub** : utiliser « Report content » dans le menu du message, ou [le formulaire de signalement](https://support.github.com/contact/report-abuse). C'est la voie à prendre si le mainteneur est en cause.
 
 Ne pas ouvrir de ticket public pour cela. L'identité de la personne qui signale n'est pas divulguée.
 
