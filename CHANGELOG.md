@@ -6,6 +6,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [0.5.2-beta.1] - 2026-12-23
 
+### Ajouté
+
+- Un assistant « Assist FR hors ligne » apparaît tout seul dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui utilise l'intégration. L'assistant préféré ne change pas. S'il est supprimé, il ne revient pas.
+
 ### Changement de comportement
 
 - Une phrase qui demande deux actions différentes (« éteins la cuisine et allume le salon ») ne fait plus rien, et la réponse le dit. Avant, la première ou la seconde action pouvait être appliquée à tout ce que la phrase nommait : ici, les deux pièces étaient allumées.

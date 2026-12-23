@@ -5,6 +5,7 @@ DOMAIN = "assist_fr_offline"
 MANUFACTURER = "vifhlab"
 
 CONF_MODEL = "model"
+DATA_ASSISTANT = "assistant"  # identifiant de l'assistant vocal créé, ou None s'il y en avait déjà un
 CONF_THRESHOLD = "threshold"
 CONF_CONFIRM = "confirm_sensitive"
 CONF_LOG_MISSED = "log_missed"

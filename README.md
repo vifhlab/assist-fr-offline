@@ -88,7 +88,9 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 
 Ces réglages se changent ensuite dans les options de l'intégration.
 
-Ensuite, dans Paramètres > Assistants vocaux, choisir « Assist FR hors ligne » comme agent de conversation d'un assistant.
+L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Il est retiré avec l'intégration.
+
+Pour garder un assistant existant, y choisir « Assist FR hors ligne » comme agent de conversation.
 
 ## Le modèle
 

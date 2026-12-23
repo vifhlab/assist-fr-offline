@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -41,6 +42,7 @@ from .const import (
     SERVICE_PROCESS,
     UNSET_LOG_MISSED,
 )
+from .assistant import async_add_assistant, async_remove_assistant
 from .core.brain import Brain
 from .download import DownloadError, ModelError, async_ensure_model, model_dir, remove_other_models
 from .http import MissedPhrasesView
@@ -279,6 +281,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> 
     entry.async_on_unload(runtime.stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    async def add_assistant(_hass: HomeAssistant) -> None:
+        await async_add_assistant(hass, entry)
+
+    # Au démarrage, les moteurs de voix peuvent arriver après cette intégration
+    entry.async_on_unload(async_at_started(hass, add_assistant))
     return True
 
 
@@ -297,5 +305,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> None:
-    """Efface le journal des phrases ratées avec l'intégration."""
+    """Efface le journal des phrases ratées et l'assistant créé, avec l'intégration."""
+    await async_remove_assistant(hass, entry)
     await MissedLog(hass).async_clear()

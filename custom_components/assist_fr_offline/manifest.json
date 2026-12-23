@@ -1,6 +1,11 @@
 {
   "domain": "assist_fr_offline",
   "name": "Assist FR hors ligne",
+  "after_dependencies": [
+    "assist_pipeline",
+    "stt",
+    "tts"
+  ],
   "categories": [
     "ai_voice.voice_assistants"
   ],
