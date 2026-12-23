@@ -49,7 +49,7 @@ Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres 
 ## Ce qu'elle ne fait pas
 
 - Pas de reconnaissance vocale : elle reçoit du texte. Dans Assist, c'est le moteur de transcription choisi dans l'assistant qui s'en charge.
-- Pas de conversation libre : une phrase reçoit une seule intention. Les commandes multiples (« allume le salon et ferme les volets ») ne sont pas découpées. Seules les questions de sécurité peuvent porter sur plusieurs choses (« la porte d'entrée et le garage sont fermés ? »).
+- Pas de conversation libre : une phrase reçoit une seule intention. Deux actions différentes (« allume le salon et ferme les volets ») donnent « Une seule action à la fois », et rien n'est fait. Une même action sur plusieurs pièces (« ferme les volets du salon et de la chambre ») est comprise. Seules les questions de sécurité peuvent porter sur plusieurs choses (« la porte d'entrée et le garage sont fermés ? »).
 - Français uniquement.
 - Quand elle ne comprend pas, elle le dit et ne fait rien. Elle ne passe pas la main à un autre agent : c'est à régler dans une automatisation si besoin (voir plus bas).
 

@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.assist_fr_offline.const import DOMAINS
 from custom_components.assist_fr_offline.core.brain import Brain
+from custom_components.assist_fr_offline.core.double import two_actions
 from custom_components.assist_fr_offline.core.readers import since
 
 from .conftest import FakeClassifier
@@ -538,6 +539,42 @@ def test_no_room_is_forgotten(text, found) -> None:
         (ent("cover.essai_porte", "Porte de garage", "garage", device_class="garage"), "open"),
     ]
     assert [c[1] for c in calls(ask(text, "close", house))] == [f"cover.essai_{n}" for n in found.split()]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "éteins la cuisine et allume le salon",
+        "tu peux allumer le salon puis fermer les volets ?",
+        "ferme les volets, et s'il te plaît éteins la lampe",
+        "mets la clim à 20 et mets la lampe à 50 %",
+        "arme l'alarme et ouvre le portail",
+        "éteins le salon. Verrouille l'entrée.",
+    ],
+)
+def test_two_actions_do_nothing(text) -> None:
+    for intent in ("turn_on", "close", "query_state"):
+        out = ask(text, intent)
+        assert not out.get("calls")
+        assert out["reply"] == "Une seule action à la fois, s'il te plaît : je n'ai rien fait."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "allume le salon et la cuisine",
+        "ferme le volet du salon et ferme le volet de la cuisine",
+        "allume la lampe du salon et mets-la à 50 %",
+        "arrête la musique et mets en pause",
+        "arrête le volet du salon, il monte",
+        "allume la lampe, il fait noir et je ne vois rien",
+        "ferme la porte d'entrée, verrouillée",
+        "ajoute du pain et du lait à la liste",
+        "la porte est fermée et la lampe allumée ?",
+    ],
+)
+def test_one_action_said_in_several_words(text) -> None:
+    assert not two_actions(text)
 
 
 def test_plural_is_the_whole_room() -> None:

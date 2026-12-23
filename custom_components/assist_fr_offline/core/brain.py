@@ -7,6 +7,7 @@ pour les lectures (heure, météo, listes, agendas), et rend un plan que l'appel
 import re
 
 from . import readers as R
+from .double import two_actions
 from .resolver import STOP, TYPE_OF, hvac_mode, norm, resolve, tok_match, tokens
 from .unknown import as_written, unknown_words
 
@@ -195,6 +196,9 @@ class Brain:
         top = self.classify(text)
         intent, conf = top[0]
         out = {"text": text, "intent": intent, "confidence": round(conf, 3), "alternatives": top[1:], "handled": False}
+        if two_actions(text):
+            out.update(handled=True, reply="Une seule action à la fois, s'il te plaît : je n'ai rien fait.")
+            return out
         need = 0.6 if intent in SAFE else (max(threshold, 0.95) if intent in ALARM else threshold)
         if intent == "unknown" or conf < need:
             out["reason"] = "inconnu ou confiance faible"

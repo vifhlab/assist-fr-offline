@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Changement de comportement
+
+- Une phrase qui demande deux actions différentes (« éteins la cuisine et allume le salon ») ne fait plus rien, et la réponse le dit. Avant, la première ou la seconde action pouvait être appliquée à tout ce que la phrase nommait : ici, les deux pièces étaient allumées.
+
 ### Corrigé
 
 - « ferme les volets du salon et de la chambre » pouvait oublier une pièce sans le dire, quand un seul des volets portait le nom de sa pièce (« Volet chambre »). De même, « éteins les lampes du salon » n'éteignait que la « Lampe salon » et laissait les autres.

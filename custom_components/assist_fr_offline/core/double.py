@@ -1,0 +1,46 @@
+"""Repère une phrase qui demande deux actions différentes : « éteins la cuisine et allume le salon ».
+
+Le modèle ne rend qu'une intention par phrase. Sans ce contrôle, elle serait appliquée à tout ce que la phrase nomme :
+le salon et la cuisine seraient allumés. Mieux vaut ne rien faire et le dire.
+"""
+import re
+
+from .resolver import tokens
+
+# Un verbe par ligne, à l'impératif puis à l'infinitif, sans accents
+VERBS = {form: forms.split()[0] for forms in (
+    "allume rallume allumes allumer rallumer", "eteins eteint eteindre", "ouvre rouvre ouvres ouvrir rouvrir",
+    "ferme referme fermes fermer refermer", "verrouille verrouiller", "deverrouille deverrouiller", "arme armer", "desarme desarmer",
+    "active activer reactive reactiver", "desactive desactiver", "coupe coupes couper", "arrete arretes arreter stoppe stopper",
+    "lance lances lancer relance relancer", "demarre demarrer", "monte montes monter remonte remonter augmente augmenter",
+    "baisse baisses baisser descends descendre diminue diminuer", "tamise tamiser", "mets met mettre remets remettre", "regle regles regler",
+    "passe passer", "renvoie renvoyer",
+) for form in forms.split()}
+# Ce qui peut précéder le verbe sans rien changer à la demande : « est-ce que tu peux », « il faut »…
+BEFORE = re.compile(r"(?:(?:s il (?:te|vous) plait|stp|svp|merci|de|d|apres|aussi|alors|ok|bon|bonjour|bonsoir|salut|est ce que|"
+                    r"il (?:faut|faudrait)|(?:tu |vous )?(?:peux|pourrais|veux|pouvez|pourriez)(?: tu| vous)?|je (?:veux|voudrais|aimerais)|moi) )+")
+AGAIN = re.compile(r"-(?:la|le|les)\b", re.I)  # « allume la lampe et mets-la à 50 % » : la même lampe
+SAME = {"pause"}  # « arrête la musique et mets en pause » : la même chose dite deux fois
+
+
+def spoken(part):
+    """Les mots à partir du verbe, sans la politesse."""
+    said = " ".join(tokens(part)) + " "
+    start = BEFORE.match(said)
+    return said[start.end() if start else 0:].split()
+
+
+def two_actions(text):
+    """Vrai si deux morceaux de la phrase commencent par des verbes d'action différents."""
+    seen = []
+    for part in re.split(r"[;:!?]|[,.](?!\d)|\b(?:et|puis|ensuite)\b", text, flags=re.I):
+        toks = spoken(part)
+        done = re.search(r"\w+", part)  # « verrouillé » décrit un état
+        if not toks or toks[0] not in VERBS or AGAIN.search(part) or SAME & set(toks) or done.group().lower().endswith("é"):
+            continue
+        verb = VERBS[toks[0]]
+        # « mets la clim à 20 et mets la lampe à 50 % » : le même verbe, mais deux réglages
+        if seen and (verb not in seen or verb in ("mets", "regle", "passe")):
+            return True
+        seen.append(verb)
+    return False
