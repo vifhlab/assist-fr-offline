@@ -7,7 +7,7 @@ pour les lectures (heure, météo, listes, agendas), et rend un plan que l'appel
 import re
 
 from . import readers as R
-from .resolver import MODES, STOP, TYPE_OF, norm, resolve, tok_match, tokens
+from .resolver import STOP, TYPE_OF, hvac_mode, norm, resolve, tok_match, tokens
 from .unknown import as_written, unknown_words
 
 ACTION_SERVICE = {
@@ -147,6 +147,40 @@ def finish(out, calls, ents, missing, reg, states):
     return out
 
 
+def step(domain, service, value, before, sign, attrs):
+    """Monter ou baisser : « de 2 degrés » change d'autant, « à 20 » vise cette valeur, sans nombre on fait un pas.
+
+    Rend (service, données), ou None si la demande n'a pas de sens pour cet appareil.
+    """
+    if value is not None and before not in ("a", "de", "d"):
+        value = None  # « dans 10 », « les 2 » : ce nombre ne dit pas de combien
+    target = value is not None and before == "a"
+    if domain == "climate":
+        now = attrs.get("temperature")
+        if target:
+            return service, {"temperature": value}
+        if now is None or (value or 0) > 10:
+            return None
+        return service, {"temperature": now + sign * (1 if value is None else value)}
+    if value is not None and value > 100:
+        return None
+    if domain == "light":
+        if target:
+            return service, {"brightness_pct": int(value)}
+        return service, {"brightness_step_pct": sign * (20 if value is None else int(value))}
+    if value is None:
+        return service, {}
+    key, scale = ("current_position", 1) if domain == "cover" else ("volume_level", 100)
+    if not target:
+        now = attrs.get(key)
+        if now is None:
+            return service, {}
+        value = min(100, max(0, now * scale + sign * value))
+    if domain == "cover":
+        return "cover.set_cover_position", {"position": int(value)}
+    return "media_player.volume_set", {"volume_level": round(value / 100, 2)}
+
+
 class Brain:
     """Assemble le classifieur (fourni par l'appelant) et les règles."""
 
@@ -180,7 +214,7 @@ class Brain:
             elif intent == "summary":
                 reply = R.summary(reg, states)
             elif intent == "query_weather" and io:
-                reply = R.query_weather(text, reg, states, io.forecast)
+                reply = R.query_weather(text, reg, states, io.forecast, io.now)
             elif intent == "query_presence":
                 reply = R.query_presence(text, reg, states)
             elif intent == "calendar_query" and io:
@@ -286,7 +320,7 @@ class Brain:
                     return out
                 svc = "light.turn_on"
             elif intent == "set_fan_speed":
-                pct = R.fan_pct(text)
+                pct = R.fan_pct(text, r["value"])
                 if pct is None:
                     out["reason"] = "vitesse non comprise"
                     return out
@@ -375,13 +409,11 @@ class Brain:
                 if e["domain"] == "cover" and re.search(r"\b(luminosite|lux|lumiere|lumieres|lampe|lampes)\b", nt):
                     continue
                 data = {"position": int(pct)} if e["domain"] == "cover" else {"brightness_pct": int(pct)}
-            elif intent in ("increase", "decrease") and e["domain"] == "light":
-                data = {"brightness_step_pct": 20 if intent == "increase" else -20}
-            elif intent in ("increase", "decrease") and e["domain"] == "climate":
-                t = attrs.get("temperature")
-                if t is None:
+            elif intent in ("increase", "decrease") and e["domain"] in ("light", "climate", "cover", "media_player"):
+                change = step(e["domain"], svc, v, r["value_after"], 1 if intent == "increase" else -1, attrs)
+                if change is None:
                     continue
-                data = {"temperature": t + (1 if intent == "increase" else -1)}
+                svc, data = change
             elif intent == "set_temperature":
                 if v is None:
                     continue
@@ -392,7 +424,7 @@ class Brain:
                     continue
                 data = {"option": opt}
             elif intent in ("set_mode", "select_option"):  # mode de clim
-                m = next((MODES[w] for w in norm(text).split() if w in MODES), None)
+                m = hvac_mode(text)
                 if not m:
                     continue
                 data = {"hvac_mode": m}

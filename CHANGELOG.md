@@ -4,6 +4,19 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.1-beta.1] - 2026-12-23
+
+### Corrigé
+
+- « mets la clim en chauffage » (ou en auto, sur off…) la mettait en froid, et « mets le chauffage en auto » en chauffage : le nom de l'appareil était pris pour le mode. Un mode inconnu ne change plus rien.
+- « mets la lampe 2 à 50 % » la réglait à 2 % : le numéro d'un appareil ou d'une pièce n'est plus pris pour la valeur.
+- « baisse la clim de 2 degrés », « monte la lampe de 10 % » : la quantité demandée est respectée, au lieu d'un pas fixe. Même chose pour les volets et le son.
+- « quel temps après-demain » donnait demain, et « samedi » aujourd'hui, pour la météo comme pour l'agenda. Sans prévision pour le jour demandé, la réponse le dit.
+- « température extérieure » donnait celle des pièces. C'est maintenant un capteur dont le nom ou la pièce dit « extérieur » ou « dehors », sinon la météo.
+- « le portail et le garage sont fermés ? » oubliait le portail s'il n'était rangé dans aucune pièce, et le bilan de la maison ne signalait ni garage ni portail ouvert.
+- « ajoute des œufs aux courses », « note d'acheter du beurre » : seul l'article est noté.
+- « agenda travail demain » lisait tous les agendas au lieu de celui qui est nommé.
+
 ## [0.5.0] - 2026-12-22
 
 Essayée d'abord en sept versions bêta, de 0.5.0-beta.1 à 0.5.0-beta.7.
@@ -80,7 +93,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.1...HEAD
+[0.5.1-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1-beta.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.2...0.4.3

@@ -3,6 +3,7 @@
 Entrée : texte + intention (du classifieur) + registre d'entités.
 Sortie : dict {intent, areas, types, entities, value, plural, by_name}.
 """
+from itertools import pairwise
 import re
 import unicodedata
 
@@ -56,9 +57,21 @@ NEEDS_TARGET = {"lock", "unlock", "valve_open", "valve_close", "mower_start", "m
 SYN = [{"tele", "tv", "television"}, {"clim", "climatisation", "climatiseur"}, {"aspirateur", "aspi", "robot"}, {"enceinte", "enceintes"},
        {"store", "stores"}, {"volet", "volets"}, {"prise", "prises"}, {"lampe", "lampes"}, {"radiateur", "radiateurs"}, {"chauffage"}]
 
-# Modes de climatisation, tels qu'on les dit
+# Modes de climatisation, tels qu'on les dit (à lire avec hvac_mode)
 MODES = {"chauffage": "heat", "chaud": "heat", "froid": "cool", "clim": "cool", "auto": "auto", "automatique": "auto", "deshum": "dry",
          "deshumidification": "dry", "sec": "dry", "ventilation": "fan_only", "ventil": "fan_only", "off": "off", "arret": "off"}
+
+
+def hvac_mode(text):
+    """Le mode demandé, sans le confondre avec l'appareil : « mets la clim en chauffage » demande le chauffage."""
+    toks = norm(text).split()
+    after = [b for a, b in pairwise(toks) if a in ("en", "sur", "mode")]
+    said = [w for w in after if w in MODES] or [w for w in toks if w in MODES and w not in TYPE_OF]
+    if said:
+        return MODES[said[0]]
+    if "mode" in toks or any(w not in STOP and w not in TYPE_OF for w in after):
+        return None  # un mode est demandé, mais il n'est pas connu : ne pas en choisir un autre
+    return next((MODES[w] for w in toks if w in MODES), None)
 
 
 def tokens(s):
@@ -128,9 +141,27 @@ def find_areas(toks, areas):
     return [f[2] for f in found if f[1] == best[1] and f[0] >= best[0] - 0.01]
 
 
-def number(text):
-    m = re.search(r"(\d+(?:[.,]\d+)?)", text)
-    return float(m.group(1).replace(",", ".")) if m else None
+def number(text, names=()):
+    """Le nombre demandé et le mot qui le précède : (20.0, "a") pour « à 20 », (None, None) sans nombre.
+
+    Un numéro qui fait partie d'un nom d'appareil ou de pièce (« lampe 2 ») ne compte pas. Un nombre suivi de « % »
+    ou de « degrés » passe avant les autres, une heure ou une durée après.
+    """
+    toks = norm(re.sub(r"(\d)\s*(%|°)", r"\1 \2 ", text).replace("°", " degres ")).split()
+    known = [tokens(n) for n in names]
+    found = []
+    for i, t in enumerate(toks):
+        if not re.fullmatch(r"\d+(?:[.,]\d+)?", t):
+            continue
+        before, after = toks[i - 1] if i else None, " ".join(toks[i + 1:i + 3])
+        if re.match(r"(%|degres?|pourcent|pour cent)( |$)", after):
+            rank = 0
+        elif any((before, t) in pairwise(n) for n in known):
+            continue
+        else:
+            rank = 2 if re.match(r"(h|heures?|min|minutes?|secondes?)( |$)", after) else 1
+        found.append((rank, i, float(t.replace(",", ".")), before))
+    return min(found)[2:] if found else (None, None)
 
 
 def resolve(text, intent, reg):
@@ -207,9 +238,11 @@ def resolve(text, intent, reg):
         picked = [e for e in cands if e["domain"] == "light"]
     if not picked and not area_ids and not types and intent in ("list_on", "list_off"):
         picked = [e for e in cands if e["domain"] in ("light", "cover")]
+    names = [n for x in [*picked, *(a for a in areas if a["id"] in area_ids)] for n in [x["name"], *x.get("aliases", [])]]
+    value, before = number(text, names)
     return {
         "intent": intent, "areas": area_ids, "types": sorted(types), "entities": [e["entity_id"] for e in picked],
-        "value": number(text),
+        "value": value, "value_after": before,
         "plural": any(t in ("les", "tous", "toutes", "tout") for t in toks) or any(t.endswith("s") and t in TYPE_OF for t in toks),
         "by_name": bool(scored),
     }

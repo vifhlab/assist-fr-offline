@@ -297,6 +297,140 @@ def test_does_nothing_and_says_why(intent, text) -> None:
     assert calls(out) == []
 
 
+LAMP_2 = (ent("light.essai_2", "Lampe 2", "chambre"), "off")
+SPEAKER = (ent("media_player.essai_radio", "Radio", "bureau", volume_level=0.5), "playing")
+
+
+@pytest.mark.parametrize(
+    ("text", "mode"),
+    [
+        ("mets la clim en chauffage", "heat"),
+        ("mets la clim en auto", "auto"),
+        ("mets en auto la clim", "auto"),
+        ("passe la clim en mode sec", "dry"),
+        ("mets la clim sur off", "off"),
+        ("mets le chauffage du salon en auto", "auto"),
+        ("mets la clim en froid", "cool"),
+        ("mets la clim", "cool"),
+        ("mets la clim en mode éco", None),  # mode inconnu : ne pas en choisir un autre
+    ],
+)
+def test_device_name_is_not_the_mode(text, mode) -> None:
+    expected = [("climate.set_hvac_mode", "climate.essai_clim", {"hvac_mode": mode})] if mode else []
+    assert calls(ask(text, "set_mode")) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "percent"),
+    [
+        ("mets la lampe 2 à 50 %", 50),
+        ("mets la lampe 2 à 50", 50),
+        ("mets la lampe 2 à 2 %", 2),
+        ("dans 5 minutes mets la lampe 2 à 50 %", 50),
+        ("mets la lampe 2", None),
+    ],
+)
+def test_device_number_is_not_the_value(text, percent) -> None:
+    expected = [("light.turn_on", "light.essai_2", {"brightness_pct": percent})] if percent else []
+    assert calls(ask(text, "set_brightness", [*HOUSE, LAMP_2])) == expected
+
+
+@pytest.mark.parametrize(
+    ("intent", "text", "service", "data"),
+    [
+        ("decrease", "baisse la clim de 2 degrés", "climate.set_temperature", {"temperature": 19}),
+        ("increase", "monte la clim de 3 degrés", "climate.set_temperature", {"temperature": 24}),
+        ("increase", "monte la clim à 23", "climate.set_temperature", {"temperature": 23}),
+        ("increase", "monte la clim dans 10 minutes", "climate.set_temperature", {"temperature": 22}),
+        ("decrease", "baisse la lampe du salon de 10 %", "light.turn_on", {"brightness_step_pct": -10}),
+        ("increase", "monte la lampe du salon à 80 %", "light.turn_on", {"brightness_pct": 80}),
+        ("decrease", "baisse le volet du salon à 30", "cover.set_cover_position", {"position": 30}),
+        ("increase", "monte le volet du salon de 20 %", "cover.set_cover_position", {"position": 60}),
+        ("decrease", "baisse le volet du salon", "cover.close_cover", {}),
+        ("increase", "monte la radio à 40", "media_player.volume_set", {"volume_level": 0.4}),
+        ("decrease", "baisse la radio de 10 %", "media_player.volume_set", {"volume_level": 0.4}),
+        ("increase", "monte la télé de 10 %", "media_player.volume_up", {}),  # volume actuel inconnu : un pas
+    ],
+)
+def test_step_follows_the_number(intent, text, service, data) -> None:
+    assert [(s, d) for s, _, d in calls(ask(text, intent, [*HOUSE, SPEAKER]))] == [(service, data)]
+
+
+@pytest.mark.parametrize(("intent", "text"), [("decrease", "baisse la clim de 50"), ("increase", "monte la lampe du salon de 200 %")])
+def test_absurd_step_is_refused(intent, text) -> None:
+    assert calls(ask(text, intent)) == []
+
+
+@pytest.mark.parametrize(
+    ("intent", "text", "item"),
+    [
+        ("todo_add", "ajoute des œufs aux courses", "œufs"),
+        ("todo_add", "ajoute du lait dans les courses", "lait"),
+        ("todo_add", "ajoute à la liste de courses du sel", "sel"),
+        ("todo_add", "note d'acheter du beurre", "beurre"),
+        ("todo_add", "penser à acheter du sel", "sel"),
+        ("todo_add", "achète du sel", "sel"),
+        ("todo_add", "ajoute un sac de courses à la liste", "sac de courses"),
+        ("todo_add", "liste de courses", None),
+        ("todo_complete", "enlève le pain des courses", "Pain"),
+        ("todo_complete", "barre le pain de ma liste de courses", "Pain"),
+    ],
+)
+def test_item_without_the_words_around_it(intent, text, item) -> None:
+    assert [d["item"] for _, _, d in calls(ask(text, intent))] == ([item] if item else [])
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("quel temps après-demain", "Après-demain : neige, max 1°, min -3°"),
+        ("quel temps demain après-midi", "Demain : pluie, max 11°, min 4°, pluie 80 %"),
+        ("quel temps mercredi", "Mercredi : pluie, max 11°, min 4°, pluie 80 %"),
+        ("quel temps samedi", "Pas de prévision météo pour samedi."),
+        ("quel temps mardi", "Pas de prévision météo pour mardi."),  # dit un mardi : le prochain
+    ],
+)
+@pytest.mark.parametrize("dated", [False, True])
+def test_weather_of_the_asked_day(monkeypatch, text, reply, dated) -> None:
+    days = [*Readings().forecast(""), {"condition": "snowy", "temperature": 1, "templow": -3}]
+    if dated:  # minuit à Paris, écrit en temps universel ; et la prévision d'aujourd'hui n'est plus fournie
+        days = [{**d, "datetime": f"2027-03-{8 + i:02d}T23:00:00+00:00"} for i, d in enumerate(days)][1:]
+    monkeypatch.setattr(Readings, "forecast", lambda self, entity_id: days)
+    assert ask(text, "query_weather")["reply"] == reply
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("agenda travail demain", "09:00 Réunion"),
+        ("agenda de la famille dimanche", "12:00 Repas"),
+        ("qu'est-ce que j'ai samedi", "Rien de prévu (samedi)."),
+        ("agenda travail", "Rien de prévu (aujourd'hui)."),
+    ],
+)
+def test_calendar_and_day_are_the_asked_ones(text, reply) -> None:
+    assert ask(text, "calendar_query")["reply"] == reply
+
+
+def test_outside_is_not_a_room() -> None:
+    text = "il fait combien dehors"
+    assert ask(text, "query_temperature")["reply"] == "Dehors, d'après la météo : 12.3 °C"
+    assert ask("humidité extérieure", "query_humidity")["reply"] == "Dehors, d'après la météo : 70 %"
+    no_weather = [x for x in HOUSE if x[0]["domain"] != "weather"]
+    assert ask(text, "query_temperature", no_weather)["reply"] == "Aucun thermomètre extérieur exposé à Assist."
+    sensor = (ent("sensor.essai_t_ext", "Température extérieure", **CELSIUS), "7")
+    assert ask(text, "query_temperature", [*HOUSE, sensor])["reply"] == "Température extérieure : 7 °C"
+
+
+def test_open_gate_is_never_left_out() -> None:
+    text = "le portail et le garage sont fermés ?"
+    assert ask(text, "query_security")["reply"] == "Porte de garage : ouvert. Portail : fermé"
+    opened = ask("bilan de la maison", "summary", cover_essai_portail="open")["reply"]
+    assert opened == "Alarme Centrale : désarmée. Ouvert : Portail, Porte de garage, Fenêtre chambre. ALERTE : Fuite cuisine. Lumières allumées : 2"
+    panel = (ent("alarm_control_panel.essai_a", "Alarme étage"), "armed_night")
+    assert ask("bilan", "summary", [panel])["reply"] == "Alarme étage : armée (nuit). Ouvert : rien. Lumières allumées : 0"
+
+
 def test_alarm_already_in_the_asked_state() -> None:
     assert ask("désarme l'alarme 1234", "alarm_disarm")["reply"] == "Centrale : déjà désarmée."
     armed = {"alarm_control_panel_essai_maison": "armed_away"}

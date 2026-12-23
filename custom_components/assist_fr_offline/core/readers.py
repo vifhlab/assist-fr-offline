@@ -6,7 +6,7 @@ Aucune donnée personnelle : tout vient du registre et des états de Home Assist
 import re
 from datetime import datetime, timedelta, timezone
 
-from .resolver import phrase_score, STOP, find_areas, norm, number, tok_match, tokens
+from .resolver import phrase_score, STOP, find_areas, norm, tok_match, tokens
 
 READ_STOP = STOP | set("""quel quelle quels quelles combien niveau valeur pourcentage taux donne dis moi montre affiche
  c est ca y a t il elle ils elles on actuel actuelle actuellement maintenant en ce moment etat statut svp stp mon ma mes notre nos
@@ -51,6 +51,28 @@ COLORS = {"rouge": [255, 0, 0], "vert": [0, 255, 0], "verte": [0, 255, 0], "bleu
           "dore": [255, 200, 60], "indigo": [75, 0, 130], "lavande": [200, 160, 255], "corail": [255, 127, 80]}
 WHITE_K = {"chaud": 2700, "chaude": 2700, "froid": 6500, "froide": 6500, "neutre": 4000, "naturel": 4000, "naturelle": 4000, "jour": 5500}
 HELP = "Ex : allume X, ferme le volet, température, batterie onduleur, conso, porte, alarme, météo, scène, liste, qui est là, heure"
+
+
+OUTSIDE = {"dehors", "exterieur", "exterieure", "exterieurs", "exterieures"}
+
+
+def day_asked(text, now):
+    """Le jour demandé : (nombre de jours à partir d'aujourd'hui, libellé), ou (None, None) si aucun n'est dit.
+
+    Un jour de la semaine est toujours le prochain : « mardi », dit un mardi, est dans sept jours.
+    """
+    t = norm(text)
+    if "apres demain" in t:
+        return 2, "après-demain"
+    toks = t.split()
+    if "demain" in toks:
+        return 1, "demain"
+    if "aujourd" in toks:
+        return 0, "aujourd'hui"
+    for i, name in enumerate(JOURS):
+        if name in toks:
+            return (i - now.weekday() - 1) % 7 + 1, name
+    return None, None
 
 
 def fmt_val(s):
@@ -144,6 +166,12 @@ def climate_or_sensor(text, intent, reg, states):
     cands = amb or cands
     qt = [t for t in query_tokens(text) if t not in ("temperature", "temperatures", "humidite", "fait", "chaud", "froid", "degres", "degre")]
     named = bool(area_ids)
+    if not area_ids and OUTSIDE & set(toks):
+        # dehors : un capteur dont le nom ou la pièce le dit, sinon la météo, jamais les pièces de la maison
+        outside = [e for e in cands if OUTSIDE & ent_tokens(reg, e, states, False)]
+        if not outside:
+            return outside_from_weather(dc, reg, states)
+        cands, qt = outside, []
     if area_ids:
         sel = [e for e in cands if e.get("area") in area_ids]
     elif qt:
@@ -179,6 +207,15 @@ def climate_or_sensor(text, intent, reg, states):
         return re.sub(r"\s+", " ", t).strip() or label(reg, e, dup)
 
     return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12]) + tail
+
+
+def outside_from_weather(dc, reg, states):
+    what, unit = ("temperature", "°C") if dc == "temperature" else ("humidity", "%")
+    for e in reg["all"]:
+        attrs = states.get(e["entity_id"], {}).get("attributes", {})
+        if e["domain"] == "weather" and attrs.get(what) is not None:
+            return f"Dehors, d'après la météo : {attrs[what]} {attrs.get('temperature_unit', unit) if what == 'temperature' else unit}"
+    return f"Aucun{' thermomètre' if what == 'temperature' else ' hygromètre'} extérieur exposé à Assist."
 
 
 def query_sensor(text, reg, states):
@@ -254,7 +291,9 @@ def query_security(text, reg, states):
     else:
         sel = [e for k, e in cands if k in ("alarm", "door", "window", "garage_door", "gate", "smoke", "moisture", "gas")]
     if area_ids:
-        sel = [e for e in sel if e.get("area") in area_ids] or sel
+        # « le portail et le garage » : la pièce « Garage » ne doit pas faire oublier le portail
+        gates = {e["entity_id"] for k, e in cands if k == "gate" and k in want_dc}
+        sel = [e for e in sel if e.get("area") in area_ids or e["entity_id"] in gates] or sel
     qt = [t for t in query_tokens(text) if t not in SEC_WORDS and not t.startswith("alarm")
           and t not in ("ouvert", "ouverte", "ouverts", "ouvertes", "ferme", "fermee", "fermes", "fermees", "activee", "active", "armee")]
     if qt:
@@ -264,7 +303,7 @@ def query_security(text, reg, states):
             sel = [e for s, e in sc if s >= best - 0.05]
     # appareils rangés dans une pièce d'abord (écarte souvent véhicules et doublons), puis ceux exposés à Assist
     sel.sort(key=lambda e: (e.get("area") is None, not e["exposed"]))
-    with_area = [e for e in sel if e.get("area") or e["domain"] == "alarm_control_panel"]
+    with_area = [e for e in sel if e.get("area") or e["domain"] in ("alarm_control_panel", "cover", "lock")]
     if with_area:
         sel = with_area
     if not sel:
@@ -284,11 +323,19 @@ def summary(reg, states):
     parts = []
     alarms = [e for e in reg["all"] if e["domain"] == "alarm_control_panel"]
     if alarms:
-        parts.append("Alarme " + ", ".join(f"{e['name']} {ALARM_FR.get(states[e['entity_id']]['state'], states[e['entity_id']]['state'])}" for e in alarms[:3]))
-    opened = [e for e in reg["all"] if e["domain"] == "binary_sensor" and e.get("area") and not e["technical"]
+        def alarm(e):
+            name = e["name"] if "alarme" in tokens(e["name"]) else f"Alarme {e['name']}"
+            return f"{name} : {sec_state(e, states[e['entity_id']])}"
+
+        parts.append(", ".join(alarm(e) for e in alarms[:3]))
+    opened = [e for e in reg["all"] if e["domain"] == "cover" and not e["technical"]
+              and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("gate", "garage", "door")
+              and states[e["entity_id"]].get("state") in ("open", "opening", "closing")]
+    opened += [e for e in reg["all"] if e["domain"] == "binary_sensor" and e.get("area") and not e["technical"]
               and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("door", "window", "garage_door", "opening")
               and states[e["entity_id"]].get("state") == "on"]
-    parts.append("Ouvert : " + (", ".join(e["name"] for e in opened[:4]) if opened else "rien"))
+    more = f" et {len(opened) - 5} autre{'s' * (len(opened) > 6)}" if len(opened) > 5 else ""
+    parts.append("Ouvert : " + (", ".join(e["name"] for e in opened[:5]) + more if opened else "rien"))
     alerts = [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
               and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("smoke", "gas", "moisture", "carbon_monoxide")
               and states[e["entity_id"]].get("state") == "on"]
@@ -299,7 +346,16 @@ def summary(reg, states):
     return ". ".join(parts)
 
 
-def query_weather(text, reg, states, forecast_fn):
+def forecast_of(forecast, now, day):
+    """La prévision de ce jour, d'après sa date : certains services commencent par demain. Sans date, d'après son rang."""
+    wanted = (now + timedelta(days=day)).date()
+    dated = [(datetime.fromisoformat(f["datetime"].replace("Z", "+00:00")), f) for f in forecast if f.get("datetime")]
+    if not dated:
+        return forecast[day] if len(forecast) > day else None
+    return next((f for d, f in dated if (d.astimezone(now.tzinfo) if d.tzinfo else d).date() == wanted), None)
+
+
+def query_weather(text, reg, states, forecast_fn, now_fn):
     ws = [e for e in reg["all"] if e["domain"] == "weather"]
     if not ws:
         return None
@@ -307,16 +363,19 @@ def query_weather(text, reg, states, forecast_fn):
     s = states[e["entity_id"]]
     a = s.get("attributes", {})
     nt = norm(text).split()
-    day = 1 if "demain" in nt else (2 if "apres" in nt and "demain" in nt else 0)
-    if day or any(w in nt for w in ("prevision", "previsions", "pleuvoir", "pluie", "semaine", "aujourd", "journee")):
+    now = now_fn()
+    asked, lab = day_asked(text, now)
+    day = asked or 0
+    if asked is not None or any(w in nt for w in ("prevision", "previsions", "pleuvoir", "pluie", "semaine", "journee")):
         try:
             fc = forecast_fn(e["entity_id"])
         except Exception:  # noqa: BLE001 - une prévision indisponible ne doit pas empêcher de donner le temps actuel
             fc = []
-        if len(fc) > day:
-            f = fc[day]
-            lab = ["Aujourd'hui", "Demain", "Après-demain"][day]
-            txt = f"{lab} : {WEATHER_FR.get(f.get('condition'), f.get('condition'))}"
+        f = forecast_of(fc, now, day)
+        if f is None and day:
+            return f"Pas de prévision météo pour {lab}."
+        if f is not None:
+            txt = f"{(lab or "aujourd'hui").capitalize()} : {WEATHER_FR.get(f.get('condition'), f.get('condition'))}"
             if f.get("temperature") is not None:
                 txt += f", max {round(f['temperature'])}°"
             if f.get("templow") is not None:
@@ -367,11 +426,19 @@ def todo_target(text, reg, states):
     return next((e for e in ls if re.search(r"course|shopping", norm(e["name"]))), ls[0])
 
 
+# « à la liste… », « dans les courses », « aux courses » en fin de phrase : où noter, pas quoi
+LIST_END = r"\s+(?:aux|(?:à|a|sur|dans|en)\s+(?:la|ma|les|mes))\s+(?:listes?|courses)\b.*$"
+
+
 def todo_item_text(text):
     t = text.strip().rstrip("?!. ")
     t = re.sub(r"^(?:peux[- ]tu |tu peux |merci de |il faut )?(?:rajoute[rz]?|ajoute[rz]?|mets?|mettre|note[rz]?|inscris|inscrire|rajouter|ajouter)\s+",
                "", t, flags=re.I)
-    t = re.sub(r"\s+(?:à|a|sur|dans|en)\s+(?:la|ma|les|mes)\s+listes?\b.*$", "", t, flags=re.I)
+    t = re.sub(r"^(?:à|a|sur|dans|aux)\s+(?:(?:la|ma|les|mes)\s+)?(?:listes?|courses)(?:\s+(?:de|des)\s+courses)?\s*:?\s+", "", t, flags=re.I)
+    t = re.sub(LIST_END, "", t, flags=re.I)
+    t = re.sub(r"^(?:il faut |il faudrait |penser à |pense à |n['’]oublie pas (?:de |d['’]))?(?:de |d['’]|à )?(?:r?achet(?:er|ez|e)|r?achète)\s+", "", t, flags=re.I)
+    if re.fullmatch(r"(?:la |ma )?liste(?: (?:de|des) courses)?|(?:les |mes )?courses", t, flags=re.I):
+        return ""
     t = re.sub(r"^(?:du|de la|de l'|des|un|une|les|le|la|l')(?:\s+|(?<='))", "", t, flags=re.I)
     return t.strip()
 
@@ -392,9 +459,9 @@ def color_data(text):
     return {"rgb_color": c} if c else None
 
 
-def fan_pct(text):
+def fan_pct(text, v):
+    """Vitesse en %. `v` est le nombre de la phrase, déjà séparé d'un numéro d'appareil."""
     nt = norm(text)
-    v = number(text)
     if any(w in nt.split() for w in ("fond", "max", "maximum", "maxi")):
         return 100
     if any(w in nt.split() for w in ("min", "minimum", "mini", "doucement")):
@@ -512,7 +579,8 @@ def todo_done_text(text):
     t = text.strip().rstrip("?!. ")
     t = re.sub(r"^(?:peux[- ]tu |tu peux |merci de )?(?:coche[rz]?|retire[rz]?|enl[eè]ve[rz]?|supprime[rz]?|barre[rz]?|j'ai (?:achet[ée]|pris|trouv[ée])|c'est fait pour)\s+",
                "", t, flags=re.I)
-    t = re.sub(r"\s+(?:de|à|a|sur|dans|en)\s+(?:la|ma|les|mes)\s+listes?\b.*$", "", t, flags=re.I)
+    t = re.sub(LIST_END, "", t, flags=re.I)
+    t = re.sub(r"\s+(?:des\s+courses|de\s+(?:la|ma|mes)\s+(?:listes?|courses))\b.*$", "", t, flags=re.I)
     t = re.sub(r"^(?:du|de la|de l'|des|un|une|les|le|la|l')(?:\s+|(?<='))", "", t, flags=re.I)
     return t.strip()
 
@@ -556,15 +624,20 @@ def calendar_reply(text, reg, states, io):
     exp = [e for e in cals if e["exposed"]] or cals
     if not exp:
         return "Aucun agenda exposé à Assist."
-    named = match_named(text, exp, reg, states) if len(exp) > 1 else []
-    sel = named or exp
+    said = tokens(text)
+
+    def called(e):
+        """Le nom de l'agenda est dans la phrase, sans compter « agenda » ou « calendrier »."""
+        names = (" ".join(t for t in tokens(n) if t not in ("agenda", "calendrier")) for n in [e["name"], *e.get("aliases", [])])
+        return any(phrase_score(n, said) >= 0.8 for n in names)
+
+    sel = [e for e in exp if called(e)] or exp
     t = norm(text)
     now = io.now()
     day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    if "apres demain" in t:
-        start, end, lab = day0 + timedelta(days=2), day0 + timedelta(days=3), "après-demain"
-    elif "demain" in t:
-        start, end, lab = day0 + timedelta(days=1), day0 + timedelta(days=2), "demain"
+    day, name = day_asked(text, now)
+    if day:
+        start, end, lab = day0 + timedelta(days=day), day0 + timedelta(days=day + 1), name
     elif re.search(r"\bsemaine\b", t):
         start, end, lab = now, day0 + timedelta(days=7), "7 jours"
     elif re.search(r"\b(prochain|prochaine|suivant)\b", t):
