@@ -300,3 +300,5 @@ Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
 ## Soutenir le projet
 
 Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
+
+On peut aussi aider sans rien donner, en laissant Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
