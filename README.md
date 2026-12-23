@@ -117,7 +117,7 @@ data:
 response_variable: reponse
 ```
 
-La réponse à dire est dans `reponse.response.speech.plain.speech`.
+La réponse à dire est dans `reponse.response.speech.plain.speech`. « C'est fait » veut dire que les ordres sont partis sans erreur, pas que l'appareil a bougé : pour le savoir, demander son état.
 
 ### Avec les phrases d'origine de Home Assistant
 
