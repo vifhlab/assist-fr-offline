@@ -8,6 +8,7 @@ import re
 
 from . import readers as R
 from .double import settings, two_actions
+from .later import for_later
 from .resolver import INTENT_DOMAINS, STOP, TYPE_OF, find_areas, hvac_mode, norm, resolve, tok_match, tokens
 from .unknown import as_written, unknown_words
 
@@ -237,6 +238,9 @@ class Brain:
         several = len(each) > 1 and intent in SETTERS
         if two_actions(text, several):
             out.update(handled=True, reply="Une seule action à la fois, s'il te plaît : je n'ai rien fait.")
+            return out
+        if intent not in SAFE | {"unknown", "todo_add", "todo_complete"} and for_later(text, intent, reg["entities"]):
+            out.update(handled=True, reply="Je ne sais agir que tout de suite, pas à une heure donnée ni pour une durée : je n'ai rien fait.")
             return out
         need = 0.6 if intent in SAFE else (max(threshold, 0.95) if intent in ALARM else threshold)
         if intent == "unknown" or conf < need:

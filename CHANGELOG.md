@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Changement de comportement
+
+- Une action demandée pour plus tard ou pour une durée (« ferme les volets dans 10 minutes », « à 18 h », « demain matin ») ne fait plus rien, et la réponse le dit. Avant, l'heure était ignorée et l'action faite aussitôt.
+
 ## [0.5.2-beta.1] - 2026-12-23
 
 ### Ajouté

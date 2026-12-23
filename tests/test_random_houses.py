@@ -23,6 +23,10 @@ THINGS = {
     "door": ("la porte", "Porte"), "window": ("la fenêtre", "Fenêtre"), "lock": ("la serrure", "Serrure"), "smoke": ("la fumée", "Détecteur de fumée"),
     "moisture": ("la fuite", "Fuite"), "gas": ("le gaz", "Détecteur de gaz"), "gate": ("le portail", "Portail"), "garage": ("le garage", "Porte de garage"),
 }
+WHENS = [
+    "dans 10 minutes", "dans une heure", "dans dix minutes", "dans une demi-heure", "à 18 h", "à 18h30", "à 18:30", "vers 7 heures", "à midi",
+    "demain matin", "pendant 5 min", "tous les soirs", "au coucher du soleil", "jusqu'à minuit",
+]
 SENSORS = {"temperature": ("Thermomètre", "°C"), "humidity": ("Hygromètre", "%")}
 
 
@@ -127,3 +131,17 @@ def test_two_rooms_are_two_requests(seed) -> None:
 def test_any_two_different_verbs_are_refused() -> None:
     for (one, first), (two, second) in permutations(VERBS.items(), 2):
         assert two_actions(f"{one} le salon et {two} la cuisine") is (first != second or first in ("mets", "regle", "passe"))
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_a_time_never_acts_now(seed) -> None:
+    rand = Random(seed)
+    rooms, areas, house = _house(rand)
+    said = rand.choice(rooms)[0]
+    for order, intent in (("ferme les volets", "close"), ("éteins les lumières", "turn_off"), ("mets les volets à 30 %", "set_position")):
+        assert "tout de suite" not in ask(f"{order} {said}", intent, house=house, areas=areas).get("reply", "")
+        for when in WHENS:
+            for text in (f"{order} {said} {when}", f"{when}, {order} {said}"):
+                out = ask(text, intent, house=house, areas=areas)
+                assert not out.get("calls")
+                assert "tout de suite" in out["reply"], text

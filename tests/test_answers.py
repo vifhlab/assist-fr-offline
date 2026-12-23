@@ -8,7 +8,8 @@ import pytest
 
 from custom_components.assist_fr_offline.const import DOMAINS
 from custom_components.assist_fr_offline.core.brain import Brain
-from custom_components.assist_fr_offline.core.double import two_actions
+from custom_components.assist_fr_offline.core.double import settings, two_actions
+from custom_components.assist_fr_offline.core.later import for_later
 from custom_components.assist_fr_offline.core.readers import since
 
 from .conftest import FakeClassifier
@@ -328,7 +329,6 @@ def test_device_name_is_not_the_mode(text, mode) -> None:
         ("mets la lampe 2 à 50 %", 50),
         ("mets la lampe 2 à 50", 50),
         ("mets la lampe 2 à 2 %", 2),
-        ("dans 5 minutes mets la lampe 2 à 50 %", 50),
         ("mets la lampe 2", None),
     ],
 )
@@ -343,7 +343,6 @@ def test_device_number_is_not_the_value(text, percent) -> None:
         ("decrease", "baisse la clim de 2 degrés", "climate.set_temperature", {"temperature": 19}),
         ("increase", "monte la clim de 3 degrés", "climate.set_temperature", {"temperature": 24}),
         ("increase", "monte la clim à 23", "climate.set_temperature", {"temperature": 23}),
-        ("increase", "monte la clim dans 10 minutes", "climate.set_temperature", {"temperature": 22}),
         ("decrease", "baisse la lampe du salon de 10 %", "light.turn_on", {"brightness_step_pct": -10}),
         ("increase", "monte la lampe du salon à 80 %", "light.turn_on", {"brightness_pct": 80}),
         ("decrease", "baisse le volet du salon à 30", "cover.set_cover_position", {"position": 30}),
@@ -612,7 +611,7 @@ def test_settings_are_all_or_nothing(text, intent) -> None:
 
 
 def test_hour_is_not_a_second_setting() -> None:
-    assert len(ask("mets la lampe du salon à 40 % à 18 h", "set_brightness")["calls"]) == 1
+    assert len(settings("mets la lampe du salon à 40 % à 18 h")) == 2  # le réglage, puis le reste
 
 
 @pytest.mark.parametrize(
@@ -648,3 +647,22 @@ def test_failed_reading_is_not_fatal(monkeypatch) -> None:
     assert ask("lis la liste de courses", "todo_list")["reason"] == "lecture impossible : trop long"
     # sans prévision, le temps actuel reste une réponse utile
     assert ask("quel temps aujourd'hui", "query_weather")["reply"].startswith("Météo : partiellement nuageux")
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "entity"),
+    [
+        ("mets la durée du bain à 10 minutes", "set_number", ent("number.essai", "Durée du bain", min=1, max=60)),
+        ("active l'automatisation Volets de 18 h", "automation_on", ent("automation.essai", "Volets de 18 h")),
+        ("mets la télé en pause deux minutes", "media_pause", ent("media_player.essai", "Télé")),
+        ("allume la lampe 2 du salon", "turn_on", ent("light.essai", "Lampe 2", "salon")),
+    ],
+)
+def test_a_number_that_is_not_a_time(text, intent, entity) -> None:
+    assert ask(text, intent, [(entity, "off")]).get("calls")
+
+
+def test_a_question_or_a_list_keeps_its_time() -> None:
+    assert not for_later("allume le salon", "turn_on", [])
+    out = ask("ajoute appeler le garage à 18 h à la liste", "todo_add", [(ent("todo.essai", "Courses"), "0")])
+    assert out["calls"][0]["data"]["item"]
