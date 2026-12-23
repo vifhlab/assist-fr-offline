@@ -1,6 +1,6 @@
 # Contribuer
 
-Merci de l'intérêt porté au projet. Il est fait sur du temps libre : les réponses peuvent prendre quelques jours.
+Merci de l'intérêt porté au projet. Il est fait sur du temps libre : les réponses peuvent prendre quelques jours. Les échanges suivent le [code de conduite](CODE_OF_CONDUCT.md).
 
 ## Signaler un problème
 
