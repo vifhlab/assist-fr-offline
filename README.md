@@ -44,6 +44,8 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 
 Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
 
+Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage »), à condition que les pièces y soient rangées. Sans autre capteur dans la pièce, la température vient du thermostat.
+
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 
 ## Ce qu'elle ne fait pas
@@ -240,6 +242,7 @@ Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont da
 - les actions sensibles (alarme, serrures, portail, garage) exigent une confiance d'au moins 0,95 **et** un verbe explicite dans la phrase ;
 - avant une action sensible (alarme, déverrouillage, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène), l'agent demande confirmation. Un « oui » dans la minute exécute l'action, une fois ; « non » ou toute autre phrase l'annule ;
 - un mot qui désigne un appareil ou un lieu introuvable donne une question au lieu d'une action ;
+- un appareil n'est pas pris pour un autre : sans télé dans la maison, « éteins la télé » n'éteint pas l'enceinte, et « ouvre les volets » n'ouvre ni portail ni garage ;
 - une question n'exécute jamais rien ;
 - seules les entités exposées à Assist sont concernées.
 

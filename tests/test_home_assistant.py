@@ -15,7 +15,7 @@ from homeassistant.components.weather import WeatherEntity, WeatherEntityFeature
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -75,7 +75,8 @@ async def test_readings_use_real_actions(hass: HomeAssistant) -> None:
 async def test_snapshot_reads_the_registries(hass: HomeAssistant) -> None:
     """Pièce de l'entité ou, à défaut, de son appareil ; noms de remplacement ; entités techniques à part."""
     assert await async_setup_component(hass, "homeassistant", {})
-    area = ar.async_get(hass).async_create("Atelier")
+    floor = fr.async_get(hass).async_create("Rez-de-chaussée", aliases={"En bas"})
+    area = ar.async_get(hass).async_create("Atelier", floor_id=floor.floor_id)
     entry = MockConfigEntry(domain="test")
     entry.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "1")})
@@ -90,7 +91,9 @@ async def test_snapshot_reads_the_registries(hass: HomeAssistant) -> None:
         async_expose_entity(hass, "conversation", entity.entity_id, True)
     snapshot, states = build_snapshot(hass)
     assert snapshot["started"] == min(s.last_changed for s in hass.states.async_all()).isoformat()
-    assert snapshot["areas"] == [{"id": area.id, "name": "Atelier", "aliases": []}]
+    assert snapshot["areas"] == [
+        {"id": area.id, "name": "Atelier", "aliases": [], "floor": {"id": floor.floor_id, "name": "Rez-de-chaussée", "aliases": ["En bas"]}}
+    ]
     found = {e["entity_id"]: e for e in snapshot["all"]}
     assert found[lamp.entity_id]["area"] == area.id and found[lamp.entity_id]["aliases"] == ["Néon"]
     assert found[led.entity_id]["area"] == area.id and found[led.entity_id]["technical"] is True

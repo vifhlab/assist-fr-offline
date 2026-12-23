@@ -7,7 +7,7 @@ from typing import Any
 
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAINS
@@ -24,8 +24,9 @@ def build_snapshot(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str, Any]]
     """
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
+    floors = {f.floor_id: {"id": f.floor_id, "name": f.name, "aliases": sorted(f.aliases)} for f in fr.async_get(hass).async_list_floors()}
     areas = [
-        {"id": a.id, "name": a.name, "aliases": sorted(a.aliases)}
+        {"id": a.id, "name": a.name, "aliases": sorted(a.aliases), "floor": floors.get(a.floor_id)}
         for a in ar.async_get(hass).async_list_areas()
     ]
     entities: list[dict[str, Any]] = []

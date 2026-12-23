@@ -4,6 +4,27 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.5-beta.1] - 2026-12-23
+
+### Changement de comportement
+
+L'intégration ne répond plus, et n'agit plus, sur autre chose que ce qui est demandé.
+
+- Un appareil d'une autre sorte n'est plus pris à la place de celui qui manque. Dans une maison qui n'a qu'une enceinte, « éteins la télé » éteignait l'enceinte. La réponse est maintenant « Je n'ai pas trouvé « télé ». Tu veux dire Enceinte ? ». Cela vaut aussi entre clim et chauffage (d'après les modes de l'appareil), entre ventilateur, hotte, VMC et purificateur, et entre volets, portail et porte de garage : « ouvre les volets » n'ouvre plus un portail ou un garage sans le demander.
+- Un type d'appareil que l'action ne concerne pas n'est plus ignoré : « arrête l'aspirateur » n'arrête plus les volets.
+- Une question sur une pièce que la maison n'a pas (« quelle température dans la véranda ? », « les lumières sont allumées sur le balcon ? ») reçoit « Je n'ai pas trouvé « véranda ». », au lieu de l'état de toute la maison.
+
+### Ajouté
+
+- Les étages de Home Assistant : « ferme les volets à l'étage », « éteins les lumières au rez-de-chaussée », « quels volets sont ouverts au premier étage ? ». Une pièce doit être rangée dans un étage pour en faire partie.
+- Les listes de portes, de fenêtres et de serrures : « quelles fenêtres sont ouvertes ? », « quelles portes sont verrouillées ? ». La question donnait les lampes allumées et les volets ouverts. Un capteur qui ne répond pas est annoncé.
+- La température et l'humidité mesurées par un thermostat, pour une pièce sans autre capteur.
+
+### Corrigé
+
+- « La lampe est éteinte ? » pouvait donner l'état d'une enceinte, « éteinte » étant pris pour « enceinte » mal écrit.
+- Les pluriels « ampoules », « télés », « plafonniers »… sont reconnus comme leur singulier.
+
 ## [0.5.4] - 2026-12-23
 
 Essayée d'abord en version bêta, 0.5.4-beta.1.
@@ -142,7 +163,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5-beta.1...HEAD
+[0.5.5-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5-beta.1
 [0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...0.5.3
 [0.5.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2
