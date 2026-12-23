@@ -4,6 +4,31 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.2] - 2026-12-23
+
+Essayée d'abord en deux versions bêta, 0.5.2-beta.1 et 0.5.2-beta.2.
+
+### Changement de comportement
+
+- Une phrase qui demande deux actions différentes (« éteins la cuisine et allume le salon ») ne fait plus rien, et la réponse le dit. Avant, la première ou la seconde action pouvait être appliquée à tout ce que la phrase nommait : ici, les deux pièces étaient allumées.
+- Une action demandée pour plus tard ou pour une durée (« ferme les volets dans 10 minutes », « à 18 h », « demain matin ») ne fait plus rien, et la réponse le dit. Avant, l'heure était ignorée et l'action faite aussitôt.
+
+### Ajouté
+
+- Un assistant « Assist FR hors ligne » apparaît tout seul dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui utilise l'intégration. L'assistant préféré ne change pas. S'il est supprimé, il ne revient pas.
+- Une option « Passer à Home Assistant les phrases non comprises », désactivée par défaut : l'intégration essaie d'abord, puis Home Assistant avec ses propres phrases. Il agit sans confirmation, donc une action sur une alarme, une serrure, une porte, un portail, un garage, une caméra ou une sirène ne lui est jamais passée.
+- Le README compare les façons d'utiliser l'intégration (Assist, `conversation.process`, `assist_fr_offline.process`) et leurs limites.
+
+### Corrigé
+
+- « ferme les volets du salon et de la chambre » pouvait oublier une pièce sans le dire, quand un seul des volets portait le nom de sa pièce (« Volet chambre »). De même, « éteins les lampes du salon » n'éteignait que la « Lampe salon » et laissait la « Lampe bleue » de la même pièce.
+- « quelle température dans le salon et la cuisine » ne donnait que les pièces qui ont un thermomètre, sans rien dire des autres. La réponse le dit maintenant, pour la température comme pour l'humidité.
+- « mets la lampe du salon à 40 % et celle de la cuisine à 60 % » mettait les deux à 40 %. Chaque réglage est appliqué à ce qu'il vise ; si l'un d'eux n'est pas compris, rien n'est fait.
+- Une pièce au nom long faisait oublier les autres : « la chambre d'amis et le salon » ne prenait que la chambre d'amis.
+- « le volet de la chambre d'amis » pouvait désigner le « Volet chambre » d'une autre pièce, et de deux appareils du même nom dans deux pièces, un seul était pris.
+- Le thermomètre d'un bureau était écarté des températures, à cause des lettres « eau » de son nom.
+- Une question de sécurité sur deux choses pouvait encore n'avoir qu'une réponse : « la fenêtre et la porte d'entrée sont fermées ? », « y a-t-il une fuite ou du gaz ? ». « la fenêtre du garage » donnait aussi la porte de garage, et « la porte du bureau », sans porte dans cette pièce, donnait toutes les autres.
+
 ## [0.5.1] - 2026-12-23
 
 Essayée d'abord en quatre versions bêta, de 0.5.1-beta.1 à 0.5.1-beta.4.
@@ -99,7 +124,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...HEAD
+[0.5.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4

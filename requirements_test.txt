@@ -5,6 +5,12 @@ pytest-homeassistant==2026.12.3
 hassil
 home-assistant-intents
 gazetteer-matcher
+# Dépendances des assistants vocaux de Home Assistant (assist_pipeline et tts).
+pymicro-vad
+pyspeex-noise
+mutagen
+ha-ffmpeg
+aiohasupervisor
 # Dépendances de l'intégration (numpy est fourni par les installations courantes de Home Assistant).
 numpy
 tokenizers>=0.20.0

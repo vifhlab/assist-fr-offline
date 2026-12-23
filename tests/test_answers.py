@@ -8,6 +8,8 @@ import pytest
 
 from custom_components.assist_fr_offline.const import DOMAINS
 from custom_components.assist_fr_offline.core.brain import Brain
+from custom_components.assist_fr_offline.core.double import settings, two_actions
+from custom_components.assist_fr_offline.core.later import for_later
 from custom_components.assist_fr_offline.core.readers import since
 
 from .conftest import FakeClassifier
@@ -100,7 +102,7 @@ class Readings:
         return {e: {"events": [{"start": d, "summary": s} for c, d, s in EVENTS if c == e and inside(d)]} for e in entity_ids}
 
 
-def ask(text, intent, house=HOUSE, conf=0.99, **changes):
+def ask(text, intent, house=HOUSE, conf=0.99, areas=AREAS, **changes):
     """Le plan pour une phrase. `changes` remplace l'état d'une entité : cover_essai_portail="open"."""
     classifier = FakeClassifier()
     classifier.table = {text: (intent, conf)}
@@ -113,7 +115,7 @@ def ask(text, intent, house=HOUSE, conf=0.99, **changes):
         }
         for e, state in house
     }
-    reg = {"areas": AREAS, "entities": [e for e in everything if e["domain"] in DOMAINS], "all": everything}
+    reg = {"areas": areas, "entities": [e for e in everything if e["domain"] in DOMAINS], "all": everything}
     return Brain(classifier).process(text, reg, states, io=Readings())
 
 
@@ -327,7 +329,6 @@ def test_device_name_is_not_the_mode(text, mode) -> None:
         ("mets la lampe 2 à 50 %", 50),
         ("mets la lampe 2 à 50", 50),
         ("mets la lampe 2 à 2 %", 2),
-        ("dans 5 minutes mets la lampe 2 à 50 %", 50),
         ("mets la lampe 2", None),
     ],
 )
@@ -342,7 +343,6 @@ def test_device_number_is_not_the_value(text, percent) -> None:
         ("decrease", "baisse la clim de 2 degrés", "climate.set_temperature", {"temperature": 19}),
         ("increase", "monte la clim de 3 degrés", "climate.set_temperature", {"temperature": 24}),
         ("increase", "monte la clim à 23", "climate.set_temperature", {"temperature": 23}),
-        ("increase", "monte la clim dans 10 minutes", "climate.set_temperature", {"temperature": 22}),
         ("decrease", "baisse la lampe du salon de 10 %", "light.turn_on", {"brightness_step_pct": -10}),
         ("increase", "monte la lampe du salon à 80 %", "light.turn_on", {"brightness_pct": 80}),
         ("decrease", "baisse le volet du salon à 30", "cover.set_cover_position", {"position": 30}),
@@ -497,8 +497,12 @@ def test_garage_door_is_not_any_door() -> None:
         ("la porte d'entrée et la porte de garage sont fermées ?", "Porte d'entrée : fermée. Porte de garage : ouvert"),
         ("la porte d'entrée et la fenêtre sont fermées ?", "Porte d'entrée : fermée. Fenêtre chambre : ouverte"),
         ("la porte d'entrée, le portail et l'alarme ?", "Porte d'entrée : fermée. Portail : fermé. Centrale : désarmée"),
-        # la pièce vaut pour les deux : la phrase n'est pas découpée
-        ("la porte et la fenêtre de la chambre sont fermées ?", "Fenêtre chambre : ouverte"),
+        ("la fenêtre et la porte d'entrée sont fermées ?", "Fenêtre chambre : ouverte. Porte d'entrée : fermée"),
+        ("la serrure de l'entrée et le garage sont fermés ?", "Serrure entrée : verrouillée. Porte de garage : ouvert"),
+        ("y a-t-il une fuite ou du gaz ?", "Fuite cuisine : ALERTE. Je n'ai pas trouvé de détecteur de gaz."),
+        ("la porte du bureau et la porte d'entrée sont fermées ?", "Porte d'entrée : fermée. Je n'ai pas trouvé de porte."),
+        # la pièce vaut pour les deux ; elle n'a pas de porte, les autres portes sont donc données
+        ("la porte et la fenêtre de la chambre sont fermées ?", "Porte de garage : ouvert. Porte d'entrée : fermée. Fenêtre chambre : ouverte"),
     ],
 )
 def test_each_thing_named_has_its_answer(text, reply) -> None:
@@ -517,6 +521,123 @@ def test_no_duration_from_a_restart() -> None:
     assert since({"last_changed": at(hours=3)}) == " depuis 3 h"
 
 
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("ferme les volets du salon et de la chambre", "droit gauche chambre"),
+        ("ferme les volets de la chambre et du salon", "droit gauche chambre"),
+        ("ferme le volet du salon et de la chambre", "droit gauche chambre"),
+        ("ferme le volet de la chambre", "chambre"),
+        ("ferme le volet salon droit et le volet chambre", "droit chambre"),
+        ("ferme les volets du garage", "garage"),
+    ],
+)
+def test_no_room_is_forgotten(text, found) -> None:
+    """« Volet chambre » porte le nom de sa pièce, « Volet salon droit » non : les deux pièces comptent quand même."""
+    house = [
+        (ent("cover.essai_droit", "Volet salon droit", "salon"), "open"),
+        (ent("cover.essai_gauche", "Volet salon gauche", "salon"), "open"),
+        (ent("cover.essai_chambre", "Volet chambre", "chambre"), "open"),
+        (ent("cover.essai_garage", "Volet garage", "garage"), "open"),
+        (ent("cover.essai_porte", "Porte de garage", "garage", device_class="garage"), "open"),
+    ]
+    assert [c[1] for c in calls(ask(text, "close", house))] == [f"cover.essai_{n}" for n in found.split()]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "éteins la cuisine et allume le salon",
+        "tu peux allumer le salon puis fermer les volets ?",
+        "ferme les volets, et s'il te plaît éteins la lampe",
+        "mets la clim à 20 et mets la lampe à 50 %",
+        "arme l'alarme et ouvre le portail",
+        "éteins le salon. Verrouille l'entrée.",
+        "ouvre le portail et ferme-le dans 5 minutes",
+    ],
+)
+def test_two_actions_do_nothing(text) -> None:
+    for intent in ("turn_on", "close", "query_state"):
+        out = ask(text, intent)
+        assert not out.get("calls")
+        assert out["reply"] == "Une seule action à la fois, s'il te plaît : je n'ai rien fait."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "allume le salon et la cuisine",
+        "ferme le volet du salon et ferme le volet de la cuisine",
+        "allume la lampe du salon et mets-la à 50 %",
+        "allume la lampe du salon et mets la à 50 %",
+        "mets-la à 50 %",
+        "arrête la musique et mets en pause",
+        "arrête le volet du salon, il monte",
+        "allume la lampe, il fait noir et je ne vois rien",
+        "ferme la porte d'entrée, verrouillée",
+        "ajoute du pain et du lait à la liste",
+        "la porte est fermée et la lampe allumée ?",
+    ],
+)
+def test_one_action_said_in_several_words(text) -> None:
+    assert not two_actions(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "expected"),
+    [
+        ("mets la lampe du salon à 40 % et celle de la cuisine à 60 %", "set_brightness", [40, 60]),
+        ("mets la lampe du salon à 40 % et mets celle de la cuisine à fond", "set_brightness", [40, 100]),
+        ("mets le volet du salon à 40 % la cuisine à 60 %", "set_position", [40, 60]),
+        ("mets la clim du salon à 20,5 et le radiateur de la chambre à 18", "set_temperature", [20.5, 18]),
+    ],
+)
+def test_each_setting_has_its_value(text, intent, expected) -> None:
+    assert [next(iter(c["data"].values())) for c in ask(text, intent)["calls"]] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("mets la clim à 20 et la lampe du salon à 50 %", "set_temperature"),  # deux sortes de réglage
+        ("mets à 40 % la lampe du salon et à 60 % la lampe de la cuisine", "set_brightness"),
+        ("mets la lampe du salon à 40 % et la lampe du salon à 60 %", "set_brightness"),
+        ("mets la lampe du salon à 40 % et celle du grenier à 60 %", "set_brightness"),
+    ],
+)
+def test_settings_are_all_or_nothing(text, intent) -> None:
+    out = ask(text, intent)
+    assert not out.get("calls") and "un par un" in out["reply"]
+
+
+def test_hour_is_not_a_second_setting() -> None:
+    assert len(settings("mets la lampe du salon à 40 % à 18 h")) == 2  # le réglage, puis le reste
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("quelle température dans le salon et la chambre", "Salon 20.5, Chambre 18"),
+        ("quelle température dans le salon et la cuisine", "Salon : 20.5 °C, pas de thermomètre pour Cuisine"),
+        ("quelle température dans la cuisine", "Pas de thermomètre pour Cuisine."),
+    ],
+)
+def test_every_room_asked_has_its_temperature(text, reply) -> None:
+    assert ask(text, "query_temperature")["reply"] == reply
+
+
+def test_office_is_not_water() -> None:
+    """« eau » écarte la sonde du chauffe-eau, pas le bureau."""
+    house = [*HOUSE, (ent("sensor.essai_t_bureau", "Thermomètre bureau", "bureau", **CELSIUS), "19")]
+    assert ask("quelle température dans le bureau", "query_temperature", house)["reply"] == "Bureau : 19 °C"
+
+
+def test_plural_is_the_whole_room() -> None:
+    house = [(ent("light.essai_a", "Lampe salon", "salon"), "on"), (ent("light.essai_b", "Lampe bleue", "salon"), "on")]
+    assert len(calls(ask("éteins les lampes du salon", "turn_off", house))) == 2
+    assert [c[1] for c in calls(ask("éteins la lampe du salon", "turn_off", house))] == ["light.essai_a"]
+
+
 def test_failed_reading_is_not_fatal(monkeypatch) -> None:
     def broken(self, *args):
         raise TimeoutError("trop long")
@@ -526,3 +647,22 @@ def test_failed_reading_is_not_fatal(monkeypatch) -> None:
     assert ask("lis la liste de courses", "todo_list")["reason"] == "lecture impossible : trop long"
     # sans prévision, le temps actuel reste une réponse utile
     assert ask("quel temps aujourd'hui", "query_weather")["reply"].startswith("Météo : partiellement nuageux")
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "entity"),
+    [
+        ("mets la durée du bain à 10 minutes", "set_number", ent("number.essai", "Durée du bain", min=1, max=60)),
+        ("active l'automatisation Volets de 18 h", "automation_on", ent("automation.essai", "Volets de 18 h")),
+        ("mets la télé en pause deux minutes", "media_pause", ent("media_player.essai", "Télé")),
+        ("allume la lampe 2 du salon", "turn_on", ent("light.essai", "Lampe 2", "salon")),
+    ],
+)
+def test_a_number_that_is_not_a_time(text, intent, entity) -> None:
+    assert ask(text, intent, [(entity, "off")]).get("calls")
+
+
+def test_a_question_or_a_list_keeps_its_time() -> None:
+    assert not for_later("allume le salon", "turn_on", [])
+    out = ask("ajoute appeler le garage à 18 h à la liste", "todo_add", [(ent("todo.essai", "Courses"), "0")])
+    assert out["calls"][0]["data"]["item"]

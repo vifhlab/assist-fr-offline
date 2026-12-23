@@ -1,6 +1,11 @@
 {
   "domain": "assist_fr_offline",
   "name": "Assist FR hors ligne",
+  "after_dependencies": [
+    "assist_pipeline",
+    "stt",
+    "tts"
+  ],
   "categories": [
     "ai_voice.voice_assistants"
   ],
@@ -22,5 +27,5 @@
     "threadpoolctl>=3.1.0"
   ],
   "single_config_entry": true,
-  "version": "0.5.1"
+  "version": "0.5.2"
 }

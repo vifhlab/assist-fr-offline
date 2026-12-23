@@ -11,10 +11,12 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_CONFIRM,
+    CONF_HAND_OVER,
     CONF_LOG_MISSED,
     CONF_MODEL,
     CONF_THRESHOLD,
     DEFAULT_CONFIRM,
+    DEFAULT_HAND_OVER,
     DEFAULT_LOG_MISSED,
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
@@ -32,7 +34,7 @@ def _placeholders() -> dict[str, str]:
     return {"version": ", ".join(sorted({spec["version"] for spec in MODELS.values()}))}
 
 
-def _schema(model: str, threshold: float, confirm: bool, log_missed: bool) -> vol.Schema:
+def _schema(model: str, threshold: float, confirm: bool, hand_over: bool, log_missed: bool) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_MODEL, default=model): selector.SelectSelector(
@@ -42,6 +44,7 @@ def _schema(model: str, threshold: float, confirm: bool, log_missed: bool) -> vo
                 selector.NumberSelectorConfig(min=0.5, max=0.99, step=0.01, mode=selector.NumberSelectorMode.SLIDER)
             ),
             vol.Required(CONF_CONFIRM, default=confirm): selector.BooleanSelector(),
+            vol.Required(CONF_HAND_OVER, default=hand_over): selector.BooleanSelector(),
             vol.Required(CONF_LOG_MISSED, default=log_missed): selector.BooleanSelector(),
         }
     )
@@ -55,7 +58,7 @@ class AssistFrConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title="Assist FR hors ligne", data={}, options=user_input)
         return self.async_show_form(
             step_id="user",
-            data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD, DEFAULT_CONFIRM, DEFAULT_LOG_MISSED),
+            data_schema=_schema(DEFAULT_MODEL, DEFAULT_THRESHOLD, DEFAULT_CONFIRM, DEFAULT_HAND_OVER, DEFAULT_LOG_MISSED),
             description_placeholders=_placeholders(),
         )
 
@@ -77,6 +80,7 @@ class AssistFrOptionsFlow(OptionsFlow):
                 o.get(CONF_MODEL, DEFAULT_MODEL),
                 o.get(CONF_THRESHOLD, DEFAULT_THRESHOLD),
                 o.get(CONF_CONFIRM, DEFAULT_CONFIRM),
+                o.get(CONF_HAND_OVER, DEFAULT_HAND_OVER),
                 o.get(CONF_LOG_MISSED, UNSET_LOG_MISSED),
             ),
             description_placeholders={

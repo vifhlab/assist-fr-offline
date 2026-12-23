@@ -8,12 +8,14 @@
           "model": "Model",
           "threshold": "Minimum confidence to act",
           "confirm_sensitive": "Ask for confirmation before a sensitive action",
+          "hand_over": "Hand phrases it did not understand to Home Assistant",
           "log_missed": "Keep a log of missed phrases"
         },
         "data_description": {
           "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95.",
           "confirm_sensitive": "Alarm, locks, opening a gate or garage door, turning off a camera, siren: the agent asks and waits for “oui”. The assist_fr_offline.process action is not affected.",
+          "hand_over": "When the integration does not understand, Home Assistant tries its own sentences, including the ones you added. It acts without asking for confirmation, so anything about the alarm, locks, doors, cameras or sirens is never handed over. The assist_fr_offline.process action is not affected.",
           "log_missed": "Stores the phrases that were not understood on this machine (500 at most, codes masked). They are never sent anywhere, but they are part of Home Assistant backups. To read or clear them, use the assist_fr_offline.missed_phrases action."
         }
       }
@@ -30,12 +32,14 @@
           "model": "Model",
           "threshold": "Minimum confidence to act",
           "confirm_sensitive": "Ask for confirmation before a sensitive action",
+          "hand_over": "Hand phrases it did not understand to Home Assistant",
           "log_missed": "Keep a log of missed phrases"
         },
         "data_description": {
           "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95.",
           "confirm_sensitive": "Alarm, locks, opening a gate or garage door, turning off a camera, siren: the agent asks and waits for “oui”. The assist_fr_offline.process action is not affected.",
+          "hand_over": "When the integration does not understand, Home Assistant tries its own sentences, including the ones you added. It acts without asking for confirmation, so anything about the alarm, locks, doors, cameras or sirens is never handed over. The assist_fr_offline.process action is not affected.",
           "log_missed": "Stores the phrases that were not understood on this machine (500 at most, codes masked). They are never sent anywhere, but they are part of Home Assistant backups. To read or clear them, use the assist_fr_offline.missed_phrases action."
         }
       }

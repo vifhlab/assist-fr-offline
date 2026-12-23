@@ -173,11 +173,12 @@ def climate_or_sensor(text, intent, reg, states):
     exp = [e for e in cands if e["exposed"]]
     cands = exp or cands
     # thermomètres d'ambiance : écarter consignes, processeurs, disques, véhicules, sondes internes
-    amb = [e for e in cands if not re.search(r"regle|consigne|cible|target|cpu|gpu|disque|disk|nas|ugreen|processeur|batterie|interne|moteur|eau|setpoint",
-                                             norm(e["name"]))]
+    amb = [e for e in cands if not re.search(r"\b(regl\w*|consignes?|cibles?|target|cpu|gpu|disques?|disk|nas|processeurs?|batteries?|"
+                                             r"internes?|moteurs?|eau|setpoint)\b", norm(e["name"]))]
     cands = amb or cands
     qt = [t for t in query_tokens(text) if t not in ("temperature", "temperatures", "humidite", "fait", "chaud", "froid", "degres", "degre")]
     named = bool(area_ids)
+    without = []
     if not area_ids and OUTSIDE & set(toks):
         # dehors : un capteur dont le nom ou la pièce le dit, sinon la météo, jamais les pièces de la maison
         outside = [e for e in cands if OUTSIDE & ent_tokens(reg, e, states, False)]
@@ -186,6 +187,13 @@ def climate_or_sensor(text, intent, reg, states):
         cands, qt = outside, []
     if area_ids:
         sel = [e for e in cands if e.get("area") in area_ids]
+        for a in reg["areas"]:
+            if a["id"] in area_ids and not any(e.get("area") == a["id"] for e in sel):
+                # rangé dans aucune pièce, mais son nom la dit ; sinon on dit que la pièce n'en a pas
+                near = [e for e in cands if not e.get("area") and find_areas(tokens(e["name"]), [a])]
+                sel += near
+                if not near:
+                    without.append(a["name"])
     elif qt:
         sc = [(score(qt, ent_tokens(reg, e, states, False)), e) for e in cands]
         best = max((s for s, _ in sc), default=0)
@@ -199,15 +207,17 @@ def climate_or_sensor(text, intent, reg, states):
             per.setdefault(e.get("area") or e["entity_id"], e)
         sel = list(per.values()) or cands
     asked, sel = sel, [e for e in sel if alive(states, e)]
+    none = f"pas {'de thermomètre' if dc == 'temperature' else "d'hygromètre"} pour {', '.join(without)}" if without else ""
     if not asked:
-        return None
+        return none.capitalize()[:4] + none[4:] + "." if none else None
     # une pièce ou un capteur demandé qui ne répond pas est annoncé, au lieu d'être passé sous silence
     covered = {e.get("area") for e in sel} - {None}
     dead = [e for e in asked if e not in sel and e.get("area") not in covered] if named or not sel else []
     dead = list(dict.fromkeys(label(reg, e, False) for e in dead))
     if not sel:
-        return f"{', '.join(dead[:12])} : capteur{'s' * (len(dead) > 1)} indisponible{'s' * (len(dead) > 1)}"
+        return f"{', '.join(dead[:12])} : capteur{'s' * (len(dead) > 1)} indisponible{'s' * (len(dead) > 1)}" + (f", {none}" if none else "")
     tail = f", {', '.join(dead[:12])} indisponible{'s' * (len(dead) > 1)}" if dead else ""
+    tail += f", {none}" if none else ""
     areas_seen = [e.get("area") for e in sel]
     dup = len(set(areas_seen)) < len(areas_seen)
     if len(sel) == 1:
@@ -274,9 +284,15 @@ def sec_state(e, s):
     return {"on": "ouverte", "off": "fermée"}.get(st, st)
 
 
+def things_asked(toks):
+    """Les mots qui disent ce qu'on demande. « garage » est un lieu si autre chose est nommé : « la fenêtre du garage »."""
+    things = [t for t in toks if t in SEC_WORDS]
+    return [t for t in things if t != "garage" or not set(things) - {"garage", "porte", "portes"}]
+
+
 def names_asked(toks):
     """Ce que la demande nomme : « porte de garage », « alarme »…"""
-    names = list(dict.fromkeys(SEC_NAMES[t] for t in toks if t in SEC_NAMES))
+    names = list(dict.fromkeys(SEC_NAMES[t] for t in things_asked(toks) if t in SEC_NAMES))
     if GARAGE_DOOR.search(" ".join(toks)):
         names = [n for n in names if n != "porte"]
     if any(t.startswith("alarm") for t in toks):
@@ -294,50 +310,60 @@ def not_found(names):
     return "Je n'ai pas trouvé " + ("d'alarme." if names[0] == "alarme" else f"de {names[0]}.")
 
 
+def place_words(toks, reg):
+    """Les mots du nom des pièces citées, sauf une pièce qui porte le nom de la chose demandée (« garage »)."""
+    ids = find_areas(toks, reg["areas"])
+    words = {t for a in reg["areas"] if a["id"] in ids for n in [a["name"], *a.get("aliases", [])] for t in tokens(n) if t not in STOP}
+    return [] if words <= set(things_asked(toks)) else [t for t in toks if any(tok_match(w, t) for w in words)]
+
+
 def security_parts(text, reg):
-    """Découpe « la porte d'entrée et la porte de garage » : chaque chose nommée doit avoir sa réponse.
+    """Découpe « la porte d'entrée et la fenêtre » : chaque chose nommée doit avoir sa réponse.
 
-    La phrase reste entière si une chose autre que la dernière n'est pas précisée : dans « la porte et la fenêtre de la
-    chambre », la pièce vaut sans doute pour les deux.
+    Rend (morceau, lieu dit plus loin). Dans « la porte et la fenêtre de la chambre », la pièce vaut sans doute pour les deux.
     """
-    def named(toks):
-        return next((i for i, t in enumerate(toks) if t in SEC_WORDS or t.startswith("alarm")), None)
+    def named(piece):
+        return any(t in SEC_WORDS or t.startswith("alarm") for t in tokens(piece))
 
-    def precise(toks):
-        after = toks[named(toks) + 1:]
-        return (any(t in ("portail", "garage") or t.startswith("alarm") for t in toks) or bool(find_areas(toks, reg["areas"]))
-                or any(t not in SEC_WORDS and t not in SEC_STATE for t in query_tokens(" ".join(after))))
-
-    parts = []
+    pieces = []
     for piece in re.split(r"\s*,\s*|\s+(?:et|ou)\s+", text):
-        if parts and (named(tokens(piece)) is None or named(tokens(parts[-1])) is None):
-            parts[-1] += " et " + piece  # « la porte du salon et de la cuisine »
+        if pieces and not (named(piece) and named(pieces[-1])):
+            pieces[-1] += " et " + piece  # « la porte du salon et de la cuisine »
         else:
-            parts.append(piece)
-    return parts if all(precise(tokens(p)) for p in parts[:-1]) else [text]
+            pieces.append(piece)
+    parts, place = [], []
+    for piece in reversed(pieces):
+        toks = tokens(piece)
+        place = place_words(toks, reg) or place
+        told = [t for t in query_tokens(piece) if t not in SEC_WORDS and t not in SEC_STATE]
+        parts.append((piece, "" if told or find_areas(toks, reg["areas"]) else " ".join(place)))
+    return parts[::-1]
 
 
 def query_security(text, reg, states):
-    replies, missing = [], []
-    for part in security_parts(text, reg):
-        reply = security_state(part, reg, states)
-        if reply:
-            replies.append(reply)
+    replies, missing, seen = [], [], set()
+    for part, place in security_parts(text, reg):
+        found = place and security_devices(f"{part} {place}", reg, states) or security_devices(part, reg, states)
+        if found:
+            fresh = [e for e in found if e["entity_id"] not in seen]
+            seen |= {e["entity_id"] for e in fresh}
+            if fresh:
+                replies.append(security_state(part, fresh, reg, states))
         else:
             missing += names_asked(tokens(part))
     if missing:
         replies.append(not_found(missing).rstrip("."))
-    return ". ".join(dict.fromkeys(replies)) + ("." if missing else "") if replies else None
+    return ". ".join(replies) + ("." if missing else "") if replies else None
 
 
-def security_state(text, reg, states):
-    """L'état de ce qui est demandé, ou None si la maison ne l'a pas."""
+def security_devices(text, reg, states):
+    """Les appareils dont l'état est demandé, aucun si la maison ne les a pas."""
     toks = tokens(text)
     area_ids = find_areas(toks, reg["areas"])
     want_alarm = any(t.startswith("alarm") for t in toks)
     want_dc = set()
-    for t in toks:
-        want_dc |= SEC_WORDS.get(t, set())
+    for t in things_asked(toks):
+        want_dc |= SEC_WORDS[t]
     # « la porte de garage » ne désigne pas la porte d'entrée, sauf si la phrase parle aussi d'une autre porte
     rest, found = GARAGE_DOOR.subn(" ", " ".join(toks))
     garage_only = bool(found) and not {"porte", "portes"} & set(rest.split())
@@ -364,9 +390,10 @@ def security_state(text, reg, states):
     else:
         sel = [e for k, e in cands if k in ("alarm", "door", "window", "garage_door", "gate", "smoke", "moisture", "gas")]
     if area_ids:
-        # « le portail et le garage » : la pièce « Garage » ne doit pas faire oublier le portail
-        gates = {e["entity_id"] for k, e in cands if k == "gate" and k in want_dc}
-        sel = [e for e in sel if e.get("area") in area_ids or e["entity_id"] in gates] or sel
+        # rangé dans la pièce, ou nommé d'après elle (« Porte d'entrée », rangée dans le couloir)
+        place = set(place_words(toks, reg))
+        there = [e for e in sel if e.get("area") in area_ids or (place and place & ent_tokens(reg, e, states, False))]
+        sel = there or ([] if place and want_dc else sel)
     qt = [t for t in query_tokens(text) if t not in SEC_WORDS and not t.startswith("alarm")
           and t not in SEC_STATE]
     if qt:
@@ -379,9 +406,9 @@ def security_state(text, reg, states):
     with_area = [e for e in sel if e.get("area") or e["domain"] in ("alarm_control_panel", "cover", "lock")]
     if with_area:
         sel = with_area
-    if not sel:
+    if not sel and not (area_ids and place_words(toks, reg)):
         # un portail suivi par un simple capteur d'ouverture n'a pas la catégorie attendue, mais son nom le dit
-        asked = {t for t in toks if t in SEC_NAMES} - ({"porte", "portes"} if garage_only else set())
+        asked = {t for t in things_asked(toks) if t in SEC_NAMES} - ({"porte", "portes"} if garage_only else set())
 
         def opens(e):
             if e["domain"] == "cover":
@@ -389,9 +416,13 @@ def security_state(text, reg, states):
             return kind(e) in ("door", "opening", "garage_door", "lock")
 
         sel = [e for e in reg["all"] if not e["technical"] and opens(e) and asked & set(tokens(e["name"]))]
-    if not sel:
-        return None
-    plural = any(t.endswith("s") and t in SEC_WORDS for t in toks) or not want_dc
+    return sel
+
+
+def security_state(text, sel, reg, states):
+    """Phrase qui donne l'état de ces appareils."""
+    toks = tokens(text)
+    plural = any(t.endswith("s") and t in SEC_WORDS for t in toks) or not any(t in SEC_WORDS for t in toks)
     if len(sel) > 6 and plural:
         # beaucoup d'éléments : on ne cite que ce qui est ouvert / en alerte, plus l'alarme
         alarms = [e for e in sel if e["domain"] == "alarm_control_panel"]
