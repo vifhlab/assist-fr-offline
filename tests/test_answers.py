@@ -517,6 +517,35 @@ def test_no_duration_from_a_restart() -> None:
     assert since({"last_changed": at(hours=3)}) == " depuis 3 h"
 
 
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("ferme les volets du salon et de la chambre", "droit gauche chambre"),
+        ("ferme les volets de la chambre et du salon", "droit gauche chambre"),
+        ("ferme le volet du salon et de la chambre", "droit gauche chambre"),
+        ("ferme le volet de la chambre", "chambre"),
+        ("ferme le volet salon droit et le volet chambre", "droit chambre"),
+        ("ferme les volets du garage", "garage"),
+    ],
+)
+def test_no_room_is_forgotten(text, found) -> None:
+    """« Volet chambre » porte le nom de sa pièce, « Volet salon droit » non : les deux pièces comptent quand même."""
+    house = [
+        (ent("cover.essai_droit", "Volet salon droit", "salon"), "open"),
+        (ent("cover.essai_gauche", "Volet salon gauche", "salon"), "open"),
+        (ent("cover.essai_chambre", "Volet chambre", "chambre"), "open"),
+        (ent("cover.essai_garage", "Volet garage", "garage"), "open"),
+        (ent("cover.essai_porte", "Porte de garage", "garage", device_class="garage"), "open"),
+    ]
+    assert [c[1] for c in calls(ask(text, "close", house))] == [f"cover.essai_{n}" for n in found.split()]
+
+
+def test_plural_is_the_whole_room() -> None:
+    house = [(ent("light.essai_a", "Lampe salon", "salon"), "on"), (ent("light.essai_b", "Lampe bleue", "salon"), "on")]
+    assert len(calls(ask("éteins les lampes du salon", "turn_off", house))) == 2
+    assert [c[1] for c in calls(ask("éteins la lampe du salon", "turn_off", house))] == ["light.essai_a"]
+
+
 def test_failed_reading_is_not_fatal(monkeypatch) -> None:
     def broken(self, *args):
         raise TimeoutError("trop long")

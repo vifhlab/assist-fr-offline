@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Corrigé
+
+- « ferme les volets du salon et de la chambre » pouvait oublier une pièce sans le dire, quand un seul des volets portait le nom de sa pièce (« Volet chambre »). De même, « éteins les lampes du salon » n'éteignait que la « Lampe salon » et laissait les autres.
+
 ## [0.5.1] - 2026-12-23
 
 Essayée d'abord en quatre versions bêta, de 0.5.1-beta.1 à 0.5.1-beta.4.

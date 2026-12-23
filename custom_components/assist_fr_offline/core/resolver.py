@@ -209,6 +209,16 @@ def resolve(text, intent, reg):
         if area_ids:
             inarea = [e for e in picked if e.get("area") in area_ids]
             picked = inarea or picked
+            # « Volet chambre » ne dit qu'un type et une pièce : « les volets du salon et de la chambre » ne le nomme pas
+            plain = [e for e in picked if any(all(t in TYPE_OF or t in area_words or t in STOP for t in tokens(n))
+                                              for n in [e["name"]] + e.get("aliases", []))]
+            many = any(t.endswith("s") and t in TYPE_OF for t in toks)
+            if len(plain) == len(picked) and (many or len(area_ids) > 1):
+                wanted = [e["entity_id"] for e in picked]
+                for a in area_ids:
+                    if many or not any(e.get("area") == a for e in picked):
+                        wanted += [e["entity_id"] for e in cands if e.get("area") == a]
+                picked = [e for e in cands if e["entity_id"] in wanted]
         # même nom sur plusieurs domaines (lampe + son relais) : garder le domaine préféré
         byname = {}
         for e in picked:
