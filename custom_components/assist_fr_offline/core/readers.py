@@ -35,6 +35,11 @@ SEC_WORDS = {"porte": {"door", "garage_door", "opening"}, "portes": {"door", "ga
              "ouvertures": {"opening", "door", "window"}, "fumee": {"smoke"}, "incendie": {"smoke"}, "feu": {"smoke"}, "gaz": {"gas"},
              "fuite": {"moisture"}, "eau": {"moisture"}, "inondation": {"moisture"}, "co": {"carbon_monoxide"}, "monoxyde": {"carbon_monoxide"},
              "serrure": {"lock"}, "verrou": {"lock"}, "verrouillee": {"lock"}, "portail": {"gate"}, "boite": {"opening"}}
+# Comment nommer ce qui a été demandé et que la maison n'a pas
+SEC_NAMES = {"portail": "portail", "porte": "porte", "portes": "porte", "garage": "porte de garage", "fenetre": "fenêtre",
+             "fenetres": "fenêtre", "baie": "baie vitrée", "velux": "velux", "serrure": "serrure", "verrou": "serrure",
+             "fumee": "détecteur de fumée", "incendie": "détecteur de fumée", "gaz": "détecteur de gaz", "fuite": "détecteur de fuite",
+             "inondation": "détecteur de fuite", "monoxyde": "détecteur de monoxyde de carbone"}
 NO_STATE = {"unavailable": "indisponible", "unknown": "état inconnu"}
 ALARM_FR = {**NO_STATE, "disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
             "armed_vacation": "armée (vacances)", "armed_custom_bypass": "armée (perso)", "triggered": "DÉCLENCHÉE", "pending": "en attente",
@@ -262,6 +267,20 @@ def sec_state(e, s):
     return {"on": "ouverte", "off": "fermée"}.get(st, st)
 
 
+def not_found(toks):
+    """Phrase qui dit ce que la maison n'a pas, ou None si la demande ne nomme rien de connu."""
+    names = list(dict.fromkeys(SEC_NAMES[t] for t in toks if t in SEC_NAMES))
+    if "porte de garage" in names and re.search(r"\bportes? (de |du |d )?garage\b", " ".join(toks)):
+        names = [n for n in names if n != "porte"]
+    if any(t.startswith("alarm") for t in toks):
+        names.append("alarme")
+    if len(names) > 1:
+        return "Je n'ai trouvé ni " + " ni ".join(names) + "."
+    if not names:
+        return None
+    return "Je n'ai pas trouvé " + ("d'alarme." if names[0] == "alarme" else f"de {names[0]}.")
+
+
 def query_security(text, reg, states):
     toks = tokens(text)
     area_ids = find_areas(toks, reg["areas"])
@@ -307,7 +326,11 @@ def query_security(text, reg, states):
     if with_area:
         sel = with_area
     if not sel:
-        return None
+        # un portail suivi par un simple capteur d'ouverture n'a pas la catégorie attendue, mais son nom le dit
+        asked = {t for t in toks if t in SEC_NAMES}
+        sel = [e for e in reg["all"] if not e["technical"] and (kind(e) or e["domain"] == "cover") and asked & set(tokens(e["name"]))]
+    if not sel:
+        return not_found(toks)
     plural = any(t.endswith("s") and t in SEC_WORDS for t in toks) or not want_dc
     if len(sel) > 6 and plural:
         # beaucoup d'éléments : on ne cite que ce qui est ouvert / en alerte, plus l'alarme
@@ -358,7 +381,7 @@ def forecast_of(forecast, now, day):
 def query_weather(text, reg, states, forecast_fn, now_fn):
     ws = [e for e in reg["all"] if e["domain"] == "weather"]
     if not ws:
-        return None
+        return "Je n'ai pas trouvé de service météo."
     e = ws[0]
     s = states[e["entity_id"]]
     a = s.get("attributes", {})
@@ -394,7 +417,7 @@ def query_weather(text, reg, states, forecast_fn, now_fn):
 def query_presence(text, reg, states):
     ps = [e for e in reg["all"] if e["domain"] == "person"]
     if not ps:
-        return None
+        return "Je n'ai trouvé aucune personne suivie."
     qt = query_tokens(text)
     sc = [(score(qt, set(tokens(e["name"]))), e) for e in ps]
     named = [e for s, e in sc if s >= 0.9]

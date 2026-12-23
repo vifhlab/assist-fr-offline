@@ -446,8 +446,33 @@ def test_nothing_exposed() -> None:
     assert ask("ajoute du pain à la liste", "todo_add", lamp)["reply"] == "Aucune liste exposée à Assist."
     assert ask("qu'est-ce que j'ai demain", "calendar_query", lamp)["reply"] == "Aucun agenda exposé à Assist."
     assert ask("arme l'alarme", "alarm_arm", lamp)["reply"] == "Aucune alarme exposée à Assist."
-    for text, intent in (("quel temps fait-il", "query_weather"), ("qui est là", "query_presence"), ("alarme ?", "query_security")):
-        assert ask(text, intent, lamp)["reason"] == "rien trouvé à lire"
+    assert ask("quel temps fait-il", "query_weather", lamp)["reply"] == "Je n'ai pas trouvé de service météo."
+    assert ask("qui est là", "query_presence", lamp)["reply"] == "Je n'ai trouvé aucune personne suivie."
+    assert ask("la maison est sûre ?", "query_security", lamp)["reason"] == "rien trouvé à lire"
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("alarme ?", "Je n'ai pas trouvé d'alarme."),
+        ("le portail est ouvert ?", "Je n'ai pas trouvé de portail."),
+        ("le portail et le garage sont fermés ?", "Je n'ai trouvé ni portail ni porte de garage."),
+        ("la porte du garage est fermée ?", "Je n'ai pas trouvé de porte de garage."),
+        ("les fenêtres sont fermées ?", "Je n'ai pas trouvé de fenêtre."),
+        ("y a-t-il une fuite", "Je n'ai pas trouvé de détecteur de fuite."),
+    ],
+)
+def test_device_the_house_does_not_have(text, reply) -> None:
+    out = ask(text, "query_security", HOUSE[:1])
+    assert out["handled"]
+    assert out["reply"] == reply
+
+
+def test_gate_known_by_its_name_only() -> None:
+    """Un portail suivi par un capteur d'ouverture, ou sans catégorie, ne doit pas être déclaré absent."""
+    for entity in (ent("binary_sensor.essai_portail", "Portail", device_class="opening"), ent("cover.essai_portail", "Portail")):
+        state = "on" if entity["domain"] == "binary_sensor" else "open"
+        assert ask("le portail est ouvert ?", "query_security", [(entity, state)])["reply"].startswith("Portail : ouvert")
 
 
 def test_failed_reading_is_not_fatal(monkeypatch) -> None:

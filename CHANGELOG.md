@@ -4,6 +4,13 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.1-beta.2] - 2026-12-23
+
+### Corrigé
+
+- « le portail et le garage sont fermés ? » dans une maison qui n'en a pas répondait « Pas compris », et `process` ne rendait aucune réponse. La réponse est maintenant « Je n'ai trouvé ni portail ni porte de garage. ». De même pour une porte, une fenêtre, une serrure, une alarme, un détecteur, la météo ou les personnes suivies.
+- Un portail suivi par un simple capteur d'ouverture est retrouvé d'après son nom.
+
 ## [0.5.1-beta.1] - 2026-12-23
 
 ### Corrigé
@@ -93,7 +100,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.1...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.2...HEAD
+[0.5.1-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.1...0.5.1-beta.2
 [0.5.1-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1-beta.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
