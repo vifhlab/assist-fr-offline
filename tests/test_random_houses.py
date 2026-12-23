@@ -18,7 +18,7 @@ ROOMS = [
     ("du ", "Grenier"), ("de l'", "Entrée"), ("des ", "Combles"), ("du ", "Rez-de-chaussée"), ("du ", "Garage"), ("de la ", "Terrasse"),
 ]
 WORDS = {"cover": ["Volet", "Store"], "light": ["Lampe", "Plafonnier", "Spot"], "climate": ["Radiateur", "Clim"]}
-FREE = ["Grand", "Nord", "Gauche", "Bleue", "Hue 3", "Mireille", "Ficus"]
+FREE = ["Grand", "Nord", "Gauche", "Bleue", "Hue 3", "Totem", "Ficus"]
 THINGS = {
     "door": ("la porte", "Porte"), "window": ("la fenêtre", "Fenêtre"), "lock": ("la serrure", "Serrure"), "smoke": ("la fumée", "Détecteur de fumée"),
     "moisture": ("la fuite", "Fuite"), "gas": ("le gaz", "Détecteur de gaz"), "gate": ("le portail", "Portail"), "garage": ("le garage", "Porte de garage"),
