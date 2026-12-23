@@ -6,7 +6,7 @@ Aucune donnée personnelle : tout vient du registre et des états de Home Assist
 import re
 from datetime import datetime, timedelta, timezone
 
-from .resolver import phrase_score, STOP, find_areas, norm, tok_match, tokens
+from .resolver import phrase_score, STOP, find_areas, find_places, floor_tokens, floor_words, norm, tok_match, tokens
 
 READ_STOP = STOP | set("""quel quelle quels quelles combien niveau valeur pourcentage taux donne dis moi montre affiche
  c est ca y a t il elle ils elles on actuel actuelle actuellement maintenant en ce moment etat statut svp stp mon ma mes notre nos
@@ -34,10 +34,12 @@ SEC_WORDS = {"porte": {"door", "garage_door", "opening"}, "portes": {"door", "ga
              "fenetre": {"window"}, "fenetres": {"window"}, "baie": {"window", "door"}, "velux": {"window"}, "ouverture": {"opening", "door", "window"},
              "ouvertures": {"opening", "door", "window"}, "fumee": {"smoke"}, "incendie": {"smoke"}, "feu": {"smoke"}, "gaz": {"gas"},
              "fuite": {"moisture"}, "eau": {"moisture"}, "inondation": {"moisture"}, "co": {"carbon_monoxide"}, "monoxyde": {"carbon_monoxide"},
-             "serrure": {"lock"}, "verrou": {"lock"}, "verrouillee": {"lock"}, "portail": {"gate"}, "boite": {"opening"}}
+             "baies": {"window", "door"}, "serrure": {"lock"}, "serrures": {"lock"}, "verrou": {"lock"}, "verrous": {"lock"},
+             "verrouillee": {"lock"}, "portail": {"gate"}, "portails": {"gate"}, "boite": {"opening"}}
 # Comment nommer ce qui a été demandé et que la maison n'a pas
 SEC_NAMES = {"portail": "portail", "porte": "porte", "portes": "porte", "garage": "porte de garage", "fenetre": "fenêtre",
-             "fenetres": "fenêtre", "baie": "baie vitrée", "velux": "velux", "serrure": "serrure", "verrou": "serrure",
+             "fenetres": "fenêtre", "baie": "baie vitrée", "baies": "baie vitrée", "velux": "velux", "serrure": "serrure",
+             "serrures": "serrure", "verrou": "serrure", "verrous": "serrure", "portails": "portail", "ouvertures": "capteur d'ouverture",
              "fumee": "détecteur de fumée", "incendie": "détecteur de fumée", "gaz": "détecteur de gaz", "fuite": "détecteur de fuite",
              "inondation": "détecteur de fuite", "monoxyde": "détecteur de monoxyde de carbone"}
 SEC_STATE = set("ouvert ouverte ouverts ouvertes ferme fermee fermes fermees activee active armee sont bien".split())
@@ -152,6 +154,12 @@ def score(qt, et):
     return tot
 
 
+def others(total, shown, sep):
+    """La fin d'une énumération trop longue : ce qui n'est pas cité est compté, jamais passé sous silence."""
+    left = total - shown
+    return f"{sep}et {left} autre{'s' * (left > 1)}" if left > 0 else ""
+
+
 def alive(states, e):
     return states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)
 
@@ -167,7 +175,7 @@ def climate_or_sensor(text, intent, reg, states):
     """Températures / humidité des thermomètres (capteurs exposés à Assist en priorité)."""
     dc = "temperature" if intent == "query_temperature" else "humidity"
     toks = tokens(text)
-    area_ids = find_areas(toks, reg["areas"])
+    area_ids, floor, _ = find_places(toks, reg["areas"])
     cands = [e for e in reg["all"] if e["domain"] == "sensor" and not e["technical"]
              and states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") == dc]
     exp = [e for e in cands if e["exposed"]]
@@ -176,6 +184,14 @@ def climate_or_sensor(text, intent, reg, states):
     amb = [e for e in cands if not re.search(r"\b(regl\w*|consignes?|cibles?|target|cpu|gpu|disques?|disk|nas|processeurs?|batteries?|"
                                              r"internes?|moteurs?|eau|setpoint)\b", norm(e["name"]))]
     cands = amb or cands
+    # une pièce sans capteur, mais avec un thermostat qui mesure : sa mesure répond à la question
+    measured = {e.get("area") for e in cands if alive(states, e)}
+    for e in reg["all"]:
+        value = states.get(e["entity_id"], {}).get("attributes", {}).get(f"current_{dc}")
+        if e["domain"] == "climate" and not e["technical"] and alive(states, e) and value is not None and (
+                e["area"] not in measured if e.get("area") else not measured):
+            cands = [*cands, e]
+            states = {**states, e["entity_id"]: {"state": str(value), "attributes": {"unit_of_measurement": "°C" if dc == "temperature" else "%"}}}
     qt = [t for t in query_tokens(text) if t not in ("temperature", "temperatures", "humidite", "fait", "chaud", "froid", "degres", "degre")]
     named = bool(area_ids)
     without = []
@@ -190,10 +206,12 @@ def climate_or_sensor(text, intent, reg, states):
         for a in reg["areas"]:
             if a["id"] in area_ids and not any(e.get("area") == a["id"] for e in sel):
                 # rangé dans aucune pièce, mais son nom la dit ; sinon on dit que la pièce n'en a pas
-                near = [e for e in cands if not e.get("area") and find_areas(tokens(e["name"]), [a])]
+                near = [e for e in cands if not e.get("area") and find_areas(tokens(e["name"]), [{**a, "floor": None}])]
                 sel += near
                 if not near:
                     without.append(a["name"])
+        if floor and without:  # un étage : on ne cite pas chaque pièce sans capteur
+            without = [] if sel else [floor]
     elif qt:
         sc = [(score(qt, ent_tokens(reg, e, states, False)), e) for e in cands]
         best = max((s for s, _ in sc), default=0)
@@ -228,7 +246,7 @@ def climate_or_sensor(text, intent, reg, states):
         t = re.sub(r"(?i)\b(thermom[eè]tre|temp[ée]rature|temperature|humidit[ée]|capteur|sonde)\b", "", label(reg, e, dup))
         return re.sub(r"\s+", " ", t).strip() or label(reg, e, dup)
 
-    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12]) + tail
+    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12]) + others(len(sel), 12, " ") + tail
 
 
 def outside_from_weather(dc, reg, states):
@@ -247,7 +265,7 @@ def query_sensor(text, reg, states):
         ups = [e for e in reg["all"] if e["domain"] == "sensor" and re.search(r"(ups|onduleur).*(etat|status)$|^(etat|status).*(ups|onduleur)", norm(e["name"]))
                and not re.search(r"\bcode\b", norm(e["name"]))]
         if ups:
-            return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in ups[:4])
+            return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in ups[:4]) + others(len(ups), 4, " | ")
         if not qt:
             return None
     cands = [e for e in reg["all"] if e["domain"] in ("sensor", "binary_sensor") and not e["technical"]]
@@ -263,7 +281,7 @@ def query_sensor(text, reg, states):
     sel = [e for e in sel if states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown")] or sel
     if len(sel) > 4 and best < 2:
         return "Précise : " + ", ".join(e["name"] for e in sel[:4]) + "…"
-    return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in sel[:4])
+    return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in sel[:4]) + others(len(sel), 4, " | ")
 
 
 def sec_state(e, s):
@@ -312,9 +330,11 @@ def not_found(names):
 
 def place_words(toks, reg):
     """Les mots du nom des pièces citées, sauf une pièce qui porte le nom de la chose demandée (« garage »)."""
-    ids = find_areas(toks, reg["areas"])
+    ids, floor, _ = find_places(toks, reg["areas"])
     words = {t for a in reg["areas"] if a["id"] in ids for n in [a["name"], *a.get("aliases", [])] for t in tokens(n) if t not in STOP}
-    return [] if words <= set(things_asked(toks)) else [t for t in toks if any(tok_match(w, t) for w in words)]
+    if floor:
+        words |= {t for a in reg["areas"] if a["id"] in ids and a.get("floor") for n in floor_words(a["floor"]) for t in n}
+    return [] if words <= set(things_asked(toks)) else [t for t in toks if any(tok_match(w, f) for w in words for f in floor_tokens([t]))]
 
 
 def security_parts(text, reg):
@@ -430,7 +450,70 @@ def security_state(text, sel, reg, states):
         parts = [f"{e['name']} : {sec_state(e, states[e['entity_id']])}" for e in alarms[:3]]
         parts.append("Ouvert/alerte : " + (", ".join(e["name"] for e in bad[:5]) if bad else "rien"))
         return ". ".join(parts)
-    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']], reg.get('started'))}" for e in sel[:6])
+    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']], reg.get('started'))}" for e in sel[:6]) + others(len(sel), 6, ", ")
+
+
+# Ce qui s'ouvre et se ferme sans être piloté : « quelles fenêtres sont ouvertes ? » ne parle ni des volets ni des lampes
+OPENINGS = {w for w, kinds in SEC_WORDS.items() if kinds & {"door", "window", "opening", "garage_door", "gate", "lock"} and w in SEC_NAMES} - {"garage"}
+GENERIC = set("appareil appareils equipement equipements element elements objet objets truc trucs chose choses dispositif dispositifs "
+              "piece pieces endroit endroits ouvrant ouvrants machin machins".split())
+
+
+def list_openings(text, want_on, asks_list, reg, states):
+    """Portes, fenêtres et serrures ouvertes ou fermées, ou None si la question n'en nomme pas."""
+    toks = tokens(text)
+    if not set(things_asked(toks)) & OPENINGS:
+        return None
+    sel, missing = [], []
+    if "verrouill" in norm(text):  # un verrou, pas une porte entrouverte
+        text = re.sub(r"(?i)\bportes?\b", "serrure", text)
+    for part, place in security_parts(text, reg):
+        if not set(things_asked(tokens(part))) & OPENINGS:
+            continue
+        found = place and security_devices(f"{part} {place}", reg, states) or security_devices(part, reg, states)
+        sel += [e for e in found if e not in sel and e["domain"] != "alarm_control_panel"]
+        if not found:
+            missing += names_asked(tokens(part))
+    nt = norm(text)
+    if "verrouill" in nt:
+        want_on = "deverrouill" in nt
+        sel = [e for e in sel if e["domain"] == "lock"]
+    else:
+        sel = [e for e in sel if e["domain"] != "lock"] or sel
+    if not sel:
+        return not_found(missing or names_asked(toks))
+    open_ones = [e for e in sel if states[e["entity_id"]].get("state") in ("on", "open", "opening", "closing", "unlocked", "jammed")]
+    dead = [e["name"] for e in sel if not alive(states, e)]
+    chosen = open_ones if want_on else [e for e in sel if e not in open_ones and e["name"] not in dead]
+    names = ", ".join(e["name"] for e in chosen)
+    opened, closed = ("déverrouillé", "verrouillé") if "verrouill" in nt else ("ouvert", "fermé")
+    if want_on or asks_list:
+        nothing = opened if want_on else closed
+        reply = names or ("Rien d'ouvert." if nothing == "ouvert" else f"Rien de {nothing}.")
+        if names and "combien" in toks:
+            reply = f"{len(chosen)} : {names}"
+    elif open_ones:
+        reply = f"Non, encore {opened} : " + ", ".join(e["name"] for e in open_ones)
+    else:
+        reply = f"Oui, tout est {closed}." if not dead else "Rien d'ouvert parmi ceux qui répondent."
+    if dead:
+        reply = f"{reply.rstrip('.')}. Indisponible{'s' * (len(dead) > 1)} : {', '.join(dead)}"
+    if missing:
+        reply = f"{reply.rstrip('.')}. {not_found(missing)}"
+    return reply
+
+
+def noun_asked(text, common):
+    """Le nom qui suit « quels » ou « combien de », s'il ne désigne rien de connu : « quelles plantes sont allumées »."""
+    found = re.search(r"\b(?:quel(?:le)?s?|combien (?:de|d)) (?:(?:sont|est) )?(?:(?:les|la|le|l) )?([a-z]+)", norm(text))
+    word = found and found[1]
+    return word if word and word not in STOP | common | GENERIC | READ_STOP and not word.startswith(("allume", "ouvert", "eteint", "ferme")) else None
+
+
+# Mots des questions sur la température, l'humidité et la sécurité, qui ne sont pas des lieux
+READING_WORDS = set(SEC_WORDS) | SEC_STATE | OUTSIDE | {w for ws in DC_WORDS.values() for w in ws.split()} | set(
+    "degre degres dehors detecteur detecteurs capteur capteurs alarme alarmes securite etat ouvert interieur ambiance "
+    "ambiante temps meteo garde rien combien".split()) - {"sol"}
 
 
 def summary(reg, states):

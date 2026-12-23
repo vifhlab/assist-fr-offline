@@ -9,8 +9,8 @@ import re
 from . import readers as R
 from .double import settings, two_actions
 from .later import for_later
-from .resolver import INTENT_DOMAINS, STOP, TYPE_OF, find_areas, hvac_mode, norm, resolve, tok_match, tokens
-from .unknown import as_written, unknown_words
+from .resolver import INTENT_DOMAINS, KIND_OF, STOP, TYPE_OF, find_areas, floor_tokens, floor_words, hvac_mode, norm, resolve, tok_match, tokens
+from .unknown import COMMON, as_written, lost_places, unknown_words
 
 ACTION_SERVICE = {
     "turn_on": {"light": "light.turn_on", "switch": "switch.turn_on", "fan": "fan.turn_on", "media_player": "media_player.turn_on", "climate": "climate.turn_on"},
@@ -46,10 +46,10 @@ READ_ONLY = ("help", "time", "query_temperature", "query_humidity", "query_senso
              "query_weather", "query_presence", "todo_list", "calendar_query")
 STATE_FR = {"locked": "verrouillé", "unlocked": "déverrouillé", "jammed": "bloqué", "recording": "enregistre", "streaming": "en direct",
             "on": "allumé", "off": "éteint", "open": "ouvert", "closed": "fermé", "opening": "en ouverture", "closing": "en fermeture",
-            "playing": "en lecture", "paused": "en pause", "idle": "inactif", "standby": "en veille", "docked": "à la base", "cleaning": "en nettoyage",
+            "playing": "en lecture", "paused": "en pause", "idle": "inactif", "standby": "en veille", "docked": "à la base", "cleaning": "en nettoyage", "mowing": "en tonte",
             "returning": "retour à la base", "heat": "chauffage", "cool": "froid", "dry": "déshumidification", "fan_only": "ventilation", "auto": "auto",
             "unavailable": "indisponible", "unknown": "inconnu"}
-ON_STATES = {"on", "open", "opening", "playing", "paused", "idle", "cleaning", "heat", "cool", "dry", "fan_only", "auto", "heat_cool"}
+ON_STATES = {"on", "open", "opening", "playing", "paused", "idle", "cleaning", "mowing", "heat", "cool", "dry", "fan_only", "auto", "heat_cool"}
 SECURITY_VERBS = {
     "alarm_arm": r"arme|armer|armes|active|activer|mets|met|mettre|enclenche|enclencher|lance|allume|on|passe|passer|remets|remettre|"
                  r"absent|absence|nuit|partiel|partielle|vacances|total|totale|presence",
@@ -98,7 +98,7 @@ def confirm_question(calls, reg, states):
     return " et ".join(f"{v} {', '.join(n)}" for v, n in by_verb.items()) + more + " : tu confirmes ?"
 
 
-def missing_words(text, intent, r, ents, reg, states):
+def missing_words(text, intent, r, ents, reg, states, question=False):
     """Mots de la commande qui désignent un appareil ou un lieu introuvable, écrits comme dans la phrase."""
     if intent in NO_PLACE or not ents:
         return []
@@ -112,14 +112,21 @@ def missing_words(text, intent, r, ents, reg, states):
             return any(tok_match(o, t) for o in own for t in toks)
 
         if all(distinct(e) for e in ents):
-            return []
+            return [r["floor_aside"]] if r["floor_aside"] else []
+    other = []
+    if r["other_kind"]:  # « éteins la télé » et rien d'autre qu'une enceinte
+        domains = {e["domain"] for e in ents}
+        other = [w for w in tokens(text) if KIND_OF.get(w, ("",))[0] in domains]
     extra = {t for e in ents for o in states.get(e["entity_id"], {}).get("attributes", {}).get("options") or [] for t in tokens(str(o))}
     kinds = {states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") for e in ents}
     if kinds <= {"gate", "garage"}:
         extra |= {"portail", "portails"} | ({"garage"} if kinds == {"garage"} else set())
     if intent == "set_color":
         extra |= set(R.COLORS) | set(R.WHITE_K)
-    return [as_written(w, text) for w in unknown_words(text, ents, areas, extra)]
+    words = [as_written(w, text) for w in other + unknown_words(text, ents, areas, extra, question)]
+    if r["floor_aside"] and not any(set(floor_tokens(tokens(w))) & set(floor_tokens(tokens(r["floor_aside"]))) for w in words):
+        words.append(r["floor_aside"])
+    return list(dict.fromkeys(words))
 
 
 def listing(names):
@@ -131,6 +138,20 @@ def listing(names):
 
 def not_found(words):
     return "Je n'ai pas trouvé " + ", ".join(f"« {w} »" for w in words[:3]) + "."
+
+
+def with_lost(text, intent, reply, reg):
+    """Une lecture qui nomme un lieu introuvable (« dans la véranda ») le dit, au lieu de répondre pour toute la maison."""
+    names = [n for e in reg["all"] for n in [e["name"], *e.get("aliases", [])]]
+    names += [n for a in reg["areas"] for n in [a["name"], *a.get("aliases", [])]]
+    floors = {t for a in reg["areas"] if a.get("floor") for n in floor_words(a["floor"]) for t in n}
+    known = {t for n in names for t in tokens(n)} | R.READING_WORDS
+    lost = [w for w in lost_places(text) if not any(tok_match(t, k) for t in tokens(w) for k in known) and not set(floor_tokens(tokens(w))) & floors]
+    if not lost or reply.startswith("Je n'ai"):
+        return reply
+    toks = tokens(text)
+    precise = find_areas(toks, reg["areas"]) or (intent == "query_security" and reply.count(" : ") == 1)
+    return f"{not_found(lost).rstrip('.')}. {reply}" if precise else not_found(lost)
 
 
 def finish(out, calls, ents, missing, reg, states):
@@ -275,6 +296,8 @@ class Brain:
             out["reason"] = f"lecture impossible : {ex}"
             return out
         if reply is not None:
+            if intent in ("query_temperature", "query_humidity", "query_security"):
+                reply = with_lost(text, intent, reply, reg)
             out.update(handled=True, reply=reply)
             return out
         if intent in READ_ONLY:
@@ -350,7 +373,7 @@ class Brain:
             return out
         if intent in ("set_color", "set_fan_speed", "media_mute", "media_unmute"):
             base = {"set_color": "turn_on", "set_fan_speed": "turn_on", "media_mute": "media_pause", "media_unmute": "media_pause"}[intent]
-            r = resolve(text, base, reg)
+            r = resolve(text, base, reg, states)
             dom = {"set_color": "light", "set_fan_speed": "fan", "media_mute": "media_player", "media_unmute": "media_player"}[intent]
             ents = [e for e in reg["entities"] if e["entity_id"] in r["entities"] and e["domain"] == dom]
             if not ents:
@@ -379,7 +402,9 @@ class Brain:
             out["entities"] = [e["entity_id"] for e in ents]
             calls = [{"service": svc, "entity_id": e["entity_id"], "data": data} for e in ents]
             return finish(out, calls, ents, missing, reg, states)
-        r = resolve(text, intent, reg)
+        asks_list = any(w in tokens(text) for w in ("quel", "quels", "quelle", "quelles", "liste", "lesquels", "lesquelles", "donne", "combien"))
+        openings = R.list_openings(text, intent == "list_on", asks_list, reg, states) if intent in ("list_on", "list_off") else None
+        r = resolve(text, intent, reg, states)
         ents = [e for e in reg["entities"] if e["entity_id"] in r["entities"]]
         out["entities"] = [e["entity_id"] for e in ents]
 
@@ -387,9 +412,15 @@ class Brain:
             al = [a for a in e.get("aliases", []) if norm(a) != norm(e["name"])]
             return f"{e['name']} ({al[0]})" if al else e["name"]
 
+        if openings and not {"cover", "light", "switch"} & {TYPE_OF.get(t) for t in tokens(text) if t not in R.OPENINGS}:
+            out.update(handled=True, entities=[], reply=openings)
+            return out
+        if intent in ("list_on", "list_off") and not r["types"] and not r["by_name"] and (noun := R.noun_asked(text, COMMON)):
+            out.update(handled=True, entities=[], reply=not_found([as_written(noun, text)]))
+            return out
         if not ents:
             if r["areas"] and r["types"]:
-                area = next(a["name"] for a in reg["areas"] if a["id"] == r["areas"][0])
+                area = r["floor"] or next(a["name"] for a in reg["areas"] if a["id"] == r["areas"][0])
                 out.update(handled=True, reply=f"Aucun appareil de ce type dans {area}.")
                 return out
             out["reason"] = "aucun appareil trouvé"
@@ -408,6 +439,10 @@ class Brain:
                 if e["domain"] == "light" and st == "on" and s.get("attributes", {}).get("brightness"):
                     txt += f" à {round(s['attributes']['brightness'] / 2.55)} %"
                 parts.append(f"{e['name']} : {txt}")
+            parts[-1] += R.others(len(ents), 6, ", ")
+            missing = missing_words(text, intent, r, ents, reg, states, True)
+            if missing:  # dire ce qui manque, et ne donner l'état que s'il n'y a qu'un appareil possible
+                parts = [not_found(missing).rstrip("."), *(parts if len(ents) == 1 else [])]
             out.update(handled=True, reply=". ".join(parts))
             return out
         if intent in ("list_on", "list_off"):
@@ -415,7 +450,11 @@ class Brain:
             sel = [e for e in ents if (states.get(e["entity_id"], {}).get("state") in ON_STATES) == want_on
                    and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
             t = norm(text)
-            asks_list = any(w in t.split() for w in ("quel", "quels", "quelle", "quelles", "liste", "lesquels", "lesquelles", "donne", "combien"))
+            missing = [w for w in missing_words(text, intent, r, ents, reg, states, True)
+                       if not any(tok_match(norm(w), n) for e in ents for n in tokens(e["name"]))]
+            if missing:
+                out.update(handled=True, entities=[], reply=not_found(missing))
+                return out
             if want_on or asks_list:
                 kind = "allumé ou ouvert" if want_on else "éteint ou fermé"
                 reply = ", ".join(e["name"] for e in sel) if sel else f"Aucun appareil {kind}."
@@ -424,6 +463,8 @@ class Brain:
             else:  # « tout est éteint ? » : répondre par ce qui reste allumé
                 still = [e for e in ents if e not in sel and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
                 reply = "Oui, tout est éteint ou fermé." if not still else "Non, encore allumé ou ouvert : " + ", ".join(e["name"] for e in still)
+            if openings:  # « les volets et les fenêtres »
+                reply = f"{reply.rstrip('.')}. {openings}"
             out.update(handled=True, reply=reply)
             return out
         # actions

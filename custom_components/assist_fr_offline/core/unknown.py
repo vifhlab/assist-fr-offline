@@ -8,14 +8,14 @@ bruit dans la rue ») est ignoré.
 """
 import re
 
-from .resolver import MODES, STOP, TYPE_ALSO, TYPE_OF, norm, tok_match, tokens
+from .resolver import MODES, STOP, TYPE_ALSO, TYPE_OF, floor_tokens, floor_words, tok_match, tokens
 
 LINK = set("de du des d dans ds a au aux sur sous chez en vers devant derriere cote pres entre".split())
 ARTICLES = set("le la les l un une ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs".split())
 # Mots courants qui ne désignent ni un appareil ni un lieu. Liste établie en relisant les phrases publiques du projet.
 COMMON = set(
     # mots outils, politesse, conversation
-    "je j tu il elle on nous vous ils elles se s y n ne pas plus moins trop tres peu beaucoup assez bien mal si car donc mais or ni "
+    "je j t tu il elle on nous vous ils elles se s y n ne pas plus moins trop tres peu beaucoup assez bien mal si car donc mais or ni "
     "c ca cela ceci cet celle celui qu quoi quand comme comment ou avec sans apres avant pendant depuis jusqu jusque afin puis "
     "encore deja aussi meme juste seulement uniquement vraiment stp svp slt salut bonjour bonsoir merci ok oui non hop allez allo hey "
     "possible besoin envie faute urgence urgent priere prie grace accord cas coup truc chose fois maison domotique partout "
@@ -43,7 +43,7 @@ COMMON = set(
     "sinon hors dry heat cool partiel actuel actuelle cours place reduire supplementaire bascule chauffe systeme serait vol "
     # verbes fréquents juste après l'appareil
     "est es soit etre fait faire fais va aller vais doit dois faut faudrait peux peut veux voudrais aimerais marcher tourne tourner "
-    "commence arrete arreter monte monter descend descends descendre baisse baisser augmente augmenter remets mets met mettre passe "
+    "train commence arrete arreter monte monter descend descends descendre baisse baisser augmente augmenter remets mets met mettre passe "
     "passer regle regler change lance lancer relance demarre demarrer coupe couper remonte remonter laisse vient reste reviens "
     "verrouille deverrouille verrouiller deverrouiller active activer desactive desactiver ouvre ferme eteins eteindre "
     "stp go start on open close up down the to of".split()
@@ -82,19 +82,21 @@ def _infinitive(word):  # « avant de dormir »
     return len(word) > 3 and word.endswith(("er", "ir", "re"))
 
 
-def unknown_words(text, entities, areas, extra=()):
+def unknown_words(text, entities, areas, extra=(), question=False):
     """Mots qui désignent quelque chose d'introuvable. `entities` : les appareils retenus ; `areas` : les pièces reconnues.
 
     Un mot est reconnu s'il figure dans une pièce reconnue ou dans le nom de TOUS les appareils retenus : s'il n'en
-    désigne que quelques-uns, il faut aussi demander lesquels.
+    désigne que quelques-uns, il faut aussi demander lesquels. Dans une question, le mot qui suit l'appareil est souvent
+    un verbe (« les lampes restées allumées ») : seuls comptent les mots après « du », « dans la »…
     """
     toks = _command_tokens(text)
     named = [{t for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)} for e in entities]
     places = {t for a in areas for n in [a["name"], *a.get("aliases", [])] for t in tokens(n)}
+    floors = {t for a in areas if a.get("floor") for n in floor_words(a["floor"]) for t in n}
     domains = {e["domain"] for e in entities}
 
     def known(word):
-        if word in places or word in extra or any(tok_match(word, p) for p in places):
+        if word in places or word in extra or any(tok_match(word, p) for p in places) or set(floor_tokens([word])) <= floors:
             return True
         return bool(named) and all(any(tok_match(word, n) for n in names) for names in named)
 
@@ -113,7 +115,7 @@ def unknown_words(text, entities, areas, extra=()):
             # « la lampe du garage » : ici « garage » est un lieu, pas l'appareil à piloter
             if (word in OPENINGS or (linked and not kinds & domains)) and not known(word):
                 found.append(word)
-            expected = after_type = True
+            expected = after_type = not question
             linked = False
             continue
         if expected and word != "|" and word not in STOP and word not in COMMON and word not in MODES and not any(c.isdigit() for c in word):
@@ -126,4 +128,16 @@ def unknown_words(text, entities, areas, extra=()):
 
 def as_written(word, text):
     """Le mot tel qu'il est écrit dans la phrase, avec ses accents."""
-    return next((w for w in re.findall(r"\w+", text) if norm(w) == word), word)
+    return next((w for w in re.findall(r"\w+(?:-\w+)*", text) if word in tokens(w)), word)
+
+
+def lost_places(text):
+    """Dans une question, les mots placés là où l'on dit un lieu (« dans la véranda », « du grenier ») et qui ne sont pas courants."""
+    toks = tokens(re.sub(r"\b[aA]\b", "|", text))  # « a sonné » n'est pas « à la cave »
+    found = []
+    for i, word in enumerate(toks):
+        before = [t for t in toks[:i] if t not in ARTICLES][-1:]
+        if before and before[0] in LINK and word not in LINK | ARTICLES | STOP | COMMON | set(MODES) and word not in TYPE_OF and not (
+                (toks[i - 1] in ("de", "d", "a") and _infinitive(word)) or any(c.isdigit() for c in word)):
+            found.append(as_written(word, text))
+    return list(dict.fromkeys(found))
