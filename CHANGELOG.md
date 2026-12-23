@@ -4,6 +4,14 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.6-beta.2] - 2026-12-23
+
+### Modifié
+
+- La réponse à une commande dit l'action et sa valeur, pour toutes les actions : « J'allume la lampe du salon. », « Je règle le thermostat sur 20,5 °C. », « Je renvoie l'aspirateur à sa base. », au lieu de « C'est fait : Lampe du salon. ». Elle est écrite d'après les ordres envoyés, donc une erreur de compréhension s'entend tout de suite.
+- La question posée avant une action sensible suit la même forme : « J'ouvre le portail : tu confirmes ? », au lieu de « Ouvrir Portail : tu confirmes ? ».
+- L'action `process` remplit `confirm` pour toutes les commandes, et non plus seulement pour les listes, les scènes, les scripts et l'alarme. Le texte de `confirm` et de `confirm_question` change : une automatisation qui compare ce texte est à adapter.
+
 ## [0.5.6-beta.1] - 2026-12-23
 
 ### Ajouté
@@ -183,7 +191,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6-beta.1...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6-beta.2...HEAD
+[0.5.6-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6-beta.1...0.5.6-beta.2
 [0.5.6-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...0.5.6-beta.1
 [0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5
 [0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4

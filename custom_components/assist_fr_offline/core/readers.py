@@ -783,8 +783,7 @@ def alarm_plan(text, intent, reg, states, out):
         if at.get("code_format") and not code:
             out.update(handled=True, ask=True, reply=f"Code requis : désarme {e['name']} <code>")
             return out
-        out.update(handled=True, calls=[{"service": "alarm_control_panel.alarm_disarm", "entity_id": e["entity_id"], "data": data}],
-                   confirm=f"{e['name']} : désarmement demandé")
+        out.update(handled=True, calls=[{"service": "alarm_control_panel.alarm_disarm", "entity_id": e["entity_id"], "data": data}])
         return out
     sf = int(at.get("supported_features", 0) or 0)
     mode = next((x for x in ARM_MODES if re.search(r"\b(" + x[0] + r")\b", t)), None)
@@ -799,8 +798,7 @@ def alarm_plan(text, intent, reg, states, out):
     if at.get("code_format") and at.get("code_arm_required", True) and not code:
         out.update(handled=True, ask=True, reply=f"Code requis : arme {e['name']} {mode[3]} <code>")
         return out
-    out.update(handled=True, calls=[{"service": f"alarm_control_panel.{mode[1]}", "entity_id": e["entity_id"], "data": data}],
-               confirm=f"{e['name']} : armement ({mode[3]}) demandé")
+    out.update(handled=True, calls=[{"service": f"alarm_control_panel.{mode[1]}", "entity_id": e["entity_id"], "data": data}])
     return out
 
 

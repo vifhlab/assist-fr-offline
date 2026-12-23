@@ -10,6 +10,7 @@ from . import readers as R
 from .double import settings, two_actions
 from .later import for_later
 from .resolver import INTENT_DOMAINS, KIND_OF, STOP, TYPE_OF, find_areas, find_places, floor_tokens, floor_words, hvac_mode, norm, resolve, tok_match, tokens
+from .speech import say
 from .unknown import COMMON, as_written, lost_places, unknown_words
 
 ACTION_SERVICE = {
@@ -61,11 +62,6 @@ SECURITY_VERBS = {
 
 NO_PLACE = {"vacuum_start", "vacuum_dock", "mower_start", "mower_dock"}  # la pièce citée = où nettoyer ou tondre
 
-SENSITIVE_VERB = {
-    "lock.unlock": "Déverrouiller", "lock.open": "Ouvrir", "cover.open_cover": "Ouvrir", "cover.set_cover_position": "Ouvrir",
-    "camera.turn_off": "Éteindre", "siren.turn_on": "Déclencher", "alarm_control_panel.alarm_disarm": "Désarmer",
-}
-
 
 def is_sensitive(call, states):
     """Action à ne pas faire par erreur : ouvrir un accès, toucher à l'alarme, couper une caméra, lancer une sirène."""
@@ -79,23 +75,12 @@ def is_sensitive(call, states):
 
 def confirm_question(calls, reg, states):
     """Question à poser avant une action sensible, ou None. Elle nomme l'action et l'appareil."""
-    names = {e["entity_id"]: e["name"] for e in reg["all"]}
-    by_verb = {}
-    for c in calls:
-        if not is_sensitive(c, states):
-            continue
-        name = names.get(c["entity_id"], c["entity_id"])
-        verb = SENSITIVE_VERB.get(c["service"], "Armer")
-        if verb == "Armer":
-            name += f" ({next((m[3] for m in R.ARM_MODES if c['service'].endswith(m[1])), '?')})"
-        elif c["service"] == "cover.set_cover_position":
-            name += f" à {c['data']['position']} %"
-        by_verb.setdefault(verb, []).append(name)
-    if not by_verb:
+    asked = [c for c in calls if is_sensitive(c, states)]
+    if not asked:
         return None
-    others = len(calls) - sum(len(n) for n in by_verb.values())
+    others = len(calls) - len(asked)
     more = f", avec {others} autre{'s' if others > 1 else ''} appareil{'s' if others > 1 else ''}" if others else ""
-    return " et ".join(f"{v} {', '.join(n)}" for v, n in by_verb.items()) + more + " : tu confirmes ?"
+    return say(asked, {e["entity_id"]: e["name"] for e in reg["all"]})[:-1] + more + " : tu confirmes ?"
 
 
 def missing_words(text, intent, r, ents, reg, states, question=False):
@@ -255,6 +240,12 @@ class Brain:
         return out
 
     def process(self, text, reg, states, threshold=0.85, io=None):
+        out = self.plan(text, reg, states, threshold, io)
+        if out.get("calls"):
+            out["confirm"] = say(out["calls"], {e["entity_id"]: e["name"] for e in reg["all"]})
+        return out
+
+    def plan(self, text, reg, states, threshold, io):
         top = self.classify(text)
         intent, conf = top[0]
         out = {"text": text, "intent": intent, "confidence": round(conf, 3), "alternatives": top[1:], "handled": False}
@@ -343,8 +334,7 @@ class Brain:
             if not re.search(r"\b(liste|listes|course|courses|note|noter|ajoute|ajouter|rajoute|rajouter|achete|acheter)\b", norm(text)):
                 out["reason"] = "liste non précisée"
                 return out
-            out.update(handled=True, calls=[{"service": "todo.add_item", "entity_id": e["entity_id"], "data": {"item": item}}],
-                       confirm=f"{item} ajouté à {e['name']}")
+            out.update(handled=True, calls=[{"service": "todo.add_item", "entity_id": e["entity_id"], "data": {"item": item}}])
             return out
         if intent == "todo_complete":
             e = R.todo_target(text, reg, states)
@@ -360,7 +350,7 @@ class Brain:
                 out.update(handled=True, reply=f"{item} : pas dans {e['name']}.")
                 return out
             out.update(handled=True, calls=[{"service": "todo.update_item", "entity_id": e["entity_id"],
-                                             "data": {"item": found, "status": "completed"}}], confirm=f"{found} coché dans {e['name']}")
+                                             "data": {"item": found, "status": "completed"}}])
             return out
         if intent == "activate":
             cands = [e for e in reg["all"] if e["domain"] in ("scene", "script") and e["exposed"]]
@@ -371,8 +361,7 @@ class Brain:
                     out.update(handled=True, ask=True, reply="Précise : " + listing(e["name"] for e in sel) + " ?")
                 return out
             e = sel[0]
-            out.update(handled=True, calls=[{"service": f"{e['domain']}.turn_on", "entity_id": e["entity_id"], "data": {}}],
-                       confirm=f"{e['name']} lancé")
+            out.update(handled=True, calls=[{"service": f"{e['domain']}.turn_on", "entity_id": e["entity_id"], "data": {}}])
             return out
         if intent in ("set_color", "set_fan_speed", "media_mute", "media_unmute"):
             base = {"set_color": "turn_on", "set_fan_speed": "turn_on", "media_mute": "media_pause", "media_unmute": "media_pause"}[intent]

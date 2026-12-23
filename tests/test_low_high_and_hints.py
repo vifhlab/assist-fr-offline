@@ -99,7 +99,7 @@ def test_a_room_that_is_also_a_type() -> None:
         out = ask(text, intent, house=[door], areas=areas)
         assert not calls(out), out
     assert {c[1] for c in calls(ask("monte le chauffage dans le garage", "increase", house=[door, heater], areas=areas))} == {"climate.essai_h"}
-    assert "Porte du garage" in ask("ouvre la porte du garage", "open", house=[door, heater], areas=areas)["confirm_question"]
+    assert "porte du garage" in ask("ouvre la porte du garage", "open", house=[door, heater], areas=areas)["confirm_question"]
 
 
 def test_a_device_named_like_its_room() -> None:

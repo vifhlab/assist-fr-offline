@@ -194,13 +194,13 @@ def test_action(intent, text, service, entities, data) -> None:
 @pytest.mark.parametrize(
     ("intent", "text", "call", "question"),
     [
-        ("open", "ouvre la porte de garage", ("cover.open_cover", "cover.essai_garage", {}), "Ouvrir Porte de garage"),
-        ("open", "tu peux ouvrir le portail ?", ("cover.open_cover", "cover.essai_portail", {}), "Ouvrir Portail"),
-        ("open", "ouvre la serrure entrée", ("lock.open", "lock.essai_entree", {}), "Ouvrir Serrure entrée"),
-        ("unlock", "déverrouille la serrure entrée", ("lock.unlock", "lock.essai_entree", {}), "Déverrouiller Serrure entrée"),
-        ("unlock", "déverrouille la serrure cave 1234", ("lock.unlock", "lock.essai_cave", {"code": "1234"}), "Déverrouiller Serrure cave"),
-        ("alarm_arm", "arme l'alarme 1234", ("alarm_control_panel.alarm_arm_away", "alarm_control_panel.essai_maison", {"code": "1234"}), "Armer Centrale (absence)"),
-        ("alarm_arm", "arme l'alarme nuit 1234", ("alarm_control_panel.alarm_arm_night", "alarm_control_panel.essai_maison", {"code": "1234"}), "Armer Centrale (nuit)"),
+        ("open", "ouvre la porte de garage", ("cover.open_cover", "cover.essai_garage", {}), "J'ouvre la porte de garage"),
+        ("open", "tu peux ouvrir le portail ?", ("cover.open_cover", "cover.essai_portail", {}), "J'ouvre le portail"),
+        ("open", "ouvre la serrure entrée", ("lock.open", "lock.essai_entree", {}), "J'ouvre la serrure entrée"),
+        ("unlock", "déverrouille la serrure entrée", ("lock.unlock", "lock.essai_entree", {}), "Je déverrouille la serrure entrée"),
+        ("unlock", "déverrouille la serrure cave 1234", ("lock.unlock", "lock.essai_cave", {"code": "1234"}), "Je déverrouille la serrure cave"),
+        ("alarm_arm", "arme l'alarme 1234", ("alarm_control_panel.alarm_arm_away", "alarm_control_panel.essai_maison", {"code": "1234"}), "J'arme la centrale en mode absence"),
+        ("alarm_arm", "arme l'alarme nuit 1234", ("alarm_control_panel.alarm_arm_night", "alarm_control_panel.essai_maison", {"code": "1234"}), "J'arme la centrale en mode nuit"),
     ],
 )
 def test_sensitive_action_asks_first(intent, text, call, question) -> None:

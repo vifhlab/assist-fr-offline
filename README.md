@@ -96,7 +96,7 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
-| Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
+| Demander confirmation avant une action sensible | Activé | L'agent demande « J'ouvre le portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
 | Passer à Home Assistant les phrases non comprises | Désactivé | Home Assistant essaie à son tour ce que l'intégration n'a pas compris (voir [Les façons de l'utiliser](#les-façons-de-lutiliser)) |
 | Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
@@ -129,7 +129,7 @@ data:
 response_variable: reponse
 ```
 
-La réponse à dire est dans `reponse.response.speech.plain.speech`. « C'est fait » veut dire que les ordres sont partis sans erreur, pas que l'appareil a bougé : pour le savoir, demander son état.
+La réponse à dire est dans `reponse.response.speech.plain.speech`. « J'allume la lampe du salon. » veut dire que l'ordre est parti sans erreur, pas que l'appareil a bougé : pour le savoir, demander son état.
 
 ### Avec les phrases d'origine de Home Assistant
 
@@ -205,7 +205,7 @@ La réponse :
 | `handled` | `true` si la phrase a été comprise et qu'il y a quelque chose à faire ou à dire |
 | `calls` | Les appels à faire : `service`, `entity_id`, `data` |
 | `entities` | Les appareils retenus, pour les commandes d'appareils |
-| `confirm` | La phrase de confirmation à dire après une action |
+| `confirm` | Avec `calls` : la phrase qui dit l'action (« Je ferme le volet du salon. ») |
 | `reply` | La réponse à une question |
 | `ask` | `true` si `reply` est une question à la personne (« Précise : … ») |
 | `unknown` | Les mots qui désignent un appareil ou un lieu introuvable. Dans ce cas, `calls` est absent |
