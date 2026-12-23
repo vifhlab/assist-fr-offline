@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.3. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.4. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -79,7 +79,9 @@ L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.
 
 ### À la main
 
-Copier le dossier `custom_components/assist_fr_offline` dans le dossier `custom_components` de la configuration de Home Assistant, puis redémarrer.
+1. Télécharger [`assist_fr_offline.zip`](https://github.com/vifhlab/assist-fr-offline/releases/latest/download/assist_fr_offline.zip), joint à chaque version depuis la 0.5.4.
+2. Dans la configuration de Home Assistant, vider ou créer le dossier `custom_components/assist_fr_offline`, et y extraire le zip : `manifest.json` doit se trouver directement dedans.
+3. Redémarrer Home Assistant.
 <!-- ha-marketplace:exclude-end -->
 
 ## Configuration
@@ -249,7 +251,7 @@ Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allum
 
 ## Vie privée
 
-Tout se passe sur la machine de Home Assistant. La seule connexion sortante est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
+Tout se passe sur la machine de Home Assistant. La seule connexion sortante de l'intégration est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. L'intégration elle-même est téléchargée depuis GitHub, qui affiche publiquement combien de fois chaque version l'a été, sans dire par qui. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
 
 Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases non comprises, même si Home Assistant a pris le relais, ou avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Celles reçues par l'action `process` y sont notées aussi, même sans `execute`. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes.
 
