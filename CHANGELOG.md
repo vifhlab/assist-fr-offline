@@ -4,26 +4,20 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
-## [0.5.2-beta.2] - 2026-12-23
+## [0.5.2] - 2026-12-23
 
-### Ajouté
-
-- Une option « Passer à Home Assistant les phrases non comprises », désactivée par défaut : l'intégration essaie d'abord, puis Home Assistant avec ses propres phrases. Il agit sans confirmation, donc une action sur une alarme, une serrure, une porte, un portail, un garage, une caméra ou une sirène ne lui est jamais passée.
-- Le README compare les façons d'utiliser l'intégration (Assist, `conversation.process`, `assist_fr_offline.process`) et leurs limites.
-
-### Changement de comportement
-
-- Une action demandée pour plus tard ou pour une durée (« ferme les volets dans 10 minutes », « à 18 h », « demain matin ») ne fait plus rien, et la réponse le dit. Avant, l'heure était ignorée et l'action faite aussitôt.
-
-## [0.5.2-beta.1] - 2026-12-23
-
-### Ajouté
-
-- Un assistant « Assist FR hors ligne » apparaît tout seul dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui utilise l'intégration. L'assistant préféré ne change pas. S'il est supprimé, il ne revient pas.
+Essayée d'abord en deux versions bêta, 0.5.2-beta.1 et 0.5.2-beta.2.
 
 ### Changement de comportement
 
 - Une phrase qui demande deux actions différentes (« éteins la cuisine et allume le salon ») ne fait plus rien, et la réponse le dit. Avant, la première ou la seconde action pouvait être appliquée à tout ce que la phrase nommait : ici, les deux pièces étaient allumées.
+- Une action demandée pour plus tard ou pour une durée (« ferme les volets dans 10 minutes », « à 18 h », « demain matin ») ne fait plus rien, et la réponse le dit. Avant, l'heure était ignorée et l'action faite aussitôt.
+
+### Ajouté
+
+- Un assistant « Assist FR hors ligne » apparaît tout seul dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui utilise l'intégration. L'assistant préféré ne change pas. S'il est supprimé, il ne revient pas.
+- Une option « Passer à Home Assistant les phrases non comprises », désactivée par défaut : l'intégration essaie d'abord, puis Home Assistant avec ses propres phrases. Il agit sans confirmation, donc une action sur une alarme, une serrure, une porte, un portail, un garage, une caméra ou une sirène ne lui est jamais passée.
+- Le README compare les façons d'utiliser l'intégration (Assist, `conversation.process`, `assist_fr_offline.process`) et leurs limites.
 
 ### Corrigé
 
@@ -130,9 +124,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2-beta.2...HEAD
-[0.5.2-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2-beta.1...0.5.2-beta.2
-[0.5.2-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2-beta.1
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...HEAD
+[0.5.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4

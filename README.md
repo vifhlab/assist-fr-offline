@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.1. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.2. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -50,7 +50,7 @@ Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres 
 
 - Pas de reconnaissance vocale : elle reçoit du texte. Dans Assist, c'est le moteur de transcription choisi dans l'assistant qui s'en charge.
 - Pas de conversation libre : une phrase reçoit une seule intention. Deux actions différentes (« allume le salon et ferme les volets ») donnent « Une seule action à la fois », et rien n'est fait. Une même action sur plusieurs pièces (« ferme les volets du salon et de la chambre ») est comprise. Un réglage différent par pièce aussi (« mets la lampe du salon à 40 % et celle de la cuisine à 60 % »). Seules les questions de sécurité peuvent porter sur plusieurs choses (« la porte d'entrée et le garage sont fermés ? »).
-- Pas d'action pour plus tard : « ferme les volets dans 10 minutes » ou « à 18 h » est refusé, et rien n'est fait. « Ce soir » n'est pas pris pour une heure : l'action est faite tout de suite.
+- Pas d'action pour plus tard : « ferme les volets dans 10 minutes » ou « à 18 h » est refusé, et rien n'est fait. Une heure dite en passant bloque aussi (« il est 22 h, ferme les volets »). « Ce soir » n'est pas pris pour une heure : l'action est faite tout de suite.
 - Français uniquement.
 - Quand elle ne comprend pas, elle le dit et ne fait rien. Une option permet de laisser Home Assistant essayer à son tour (voir [Les façons de l'utiliser](#les-façons-de-lutiliser)).
 
@@ -106,7 +106,7 @@ Le modèle, le choix des appareils et les refus sont les mêmes partout. Ce qui 
 | Demande confirmation avant une action sensible | Oui | Oui, avec le même `conversation_id` pour la réponse | Non, mais rend la question à poser |
 | Peut passer la main à Home Assistant | Oui, avec l'option | Oui, avec l'option | Non, à faire dans l'automatisation |
 
-L'action `conversation.process` ne suit pas l'assistant préféré : sans `agent_id`, c'est l'agent d'origine de Home Assistant qui répond.
+L'action `conversation.process` ne suit pas l'assistant préféré : sans `agent_id`, c'est l'agent d'origine de Home Assistant qui répond. Si l'agent indiqué n'existe pas, l'action échoue et l'automatisation s'arrête, même avec `continue_on_error`.
 
 ```yaml
 action: conversation.process
