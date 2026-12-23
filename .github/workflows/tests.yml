@@ -70,6 +70,10 @@ jobs:
             "https://raw.githubusercontent.com/home-assistant/core/$HA_VERSION/homeassistant/package_constraints.txt"
           # Une dépendance récente de la conversation, que les versions plus anciennes n'ont pas.
           grep -q "^gazetteer-matcher" "$RUNNER_TEMP/constraints.txt" || sed -i "/^gazetteer-matcher/d" "$RUNNER_TEMP/requirements.txt"
+          # aiodns 3.5 ne marche pas avec pycares 5 : Home Assistant ne l'a figé qu'à partir de la 2025.12.3.
+          if grep -q "^aiodns==3\.5" "$RUNNER_TEMP/constraints.txt" && ! grep -q "^pycares" "$RUNNER_TEMP/constraints.txt"; then
+            echo "pycares==4.11.0" >> "$RUNNER_TEMP/constraints.txt"
+          fi
           pip install -r "$RUNNER_TEMP/requirements.txt" -c "$RUNNER_TEMP/constraints.txt"
       - name: Contrôler le code (ruff)
         run: ruff check .
