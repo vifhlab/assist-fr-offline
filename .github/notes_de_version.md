@@ -1,5 +1,5 @@
-<!-- 0.5.5-beta.1 -->
-Version d'essai. L'intégration ne répond plus, et n'agit plus, sur autre chose que ce qui est demandé.
+<!-- 0.5.5 -->
+L'intégration ne répond plus, et n'agit plus, sur autre chose que ce qui est demandé.
 
 - **Appareil absent** : dans une maison qui n'a qu'une enceinte, « éteins la télé » demande « Tu veux dire Enceinte ? » au lieu de l'éteindre. De même entre clim et chauffage, ou entre volets, portail et garage.
 - **Fenêtres et portes** : « quelles fenêtres sont ouvertes ? » donne les fenêtres, plus les lampes et les volets.
@@ -9,4 +9,4 @@ Version d'essai. L'intégration ne répond plus, et n'agit plus, sur autre chose
 
 Le modèle n'est pas à retélécharger.
 
-[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/beta/CHANGELOG.md)
+[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/main/CHANGELOG.md)

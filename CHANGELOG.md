@@ -4,7 +4,9 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
-## [0.5.5-beta.1] - 2026-12-23
+## [0.5.5] - 2026-12-23
+
+Essayée d'abord en version bêta, 0.5.5-beta.1.
 
 ### Changement de comportement
 
@@ -24,6 +26,7 @@ L'intégration ne répond plus, et n'agit plus, sur autre chose que ce qui est d
 
 - « La lampe est éteinte ? » pouvait donner l'état d'une enceinte, « éteinte » étant pris pour « enceinte » mal écrit.
 - Les pluriels « ampoules », « télés », « plafonniers »… sont reconnus comme leur singulier.
+- Une réponse trop longue pour tout citer compte le reste (« et 2 autres ») au lieu de le passer sous silence.
 
 ## [0.5.4] - 2026-12-23
 
@@ -163,8 +166,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5-beta.1...HEAD
-[0.5.5-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5-beta.1
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...HEAD
+[0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5
 [0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...0.5.3
 [0.5.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2

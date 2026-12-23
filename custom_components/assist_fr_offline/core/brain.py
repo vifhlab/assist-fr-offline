@@ -439,6 +439,7 @@ class Brain:
                 if e["domain"] == "light" and st == "on" and s.get("attributes", {}).get("brightness"):
                     txt += f" à {round(s['attributes']['brightness'] / 2.55)} %"
                 parts.append(f"{e['name']} : {txt}")
+            parts[-1] += R.others(len(ents), 6, ", ")
             missing = missing_words(text, intent, r, ents, reg, states, True)
             if missing:  # dire ce qui manque, et ne donner l'état que s'il n'y a qu'un appareil possible
                 parts = [not_found(missing).rstrip("."), *(parts if len(ents) == 1 else [])]

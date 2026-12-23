@@ -141,3 +141,13 @@ def test_a_named_type_is_not_replaced(text, intent) -> None:
     house = [(ent("light.essai_a", "Lampe"), "on"), (ent("cover.essai_b", "Volet"), "open"), (ent("switch.essai_c", "Prise"), "on")]
     out = ask(text, intent, house=house)
     assert not out.get("calls") and not any(n in out.get("reply", "") for n in ("Lampe", "Volet", "Prise"))
+
+
+@pytest.mark.parametrize("count", [6, 7, 9])
+def test_a_long_answer_counts_the_rest(count) -> None:
+    rest = {6: "", 7: "et 1 autre", 9: "et 3 autres"}[count]
+    lamps = [(ent(f"light.essai_{i}", f"Lampe {i}"), "off") for i in range(count)]
+    doors = [(ent(f"binary_sensor.essai_{i}", f"Porte {i}", device_class="door"), "off") for i in range(count)]
+    for text, intent, house in (("la lampe est éteinte ?", "query_state", lamps), ("la porte est fermée ?", "query_security", doors)):
+        reply = ask(text, intent, house=house)["reply"]
+        assert reply.endswith(rest) if rest else "autre" not in reply, reply

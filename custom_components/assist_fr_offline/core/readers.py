@@ -154,6 +154,12 @@ def score(qt, et):
     return tot
 
 
+def others(total, shown, sep):
+    """La fin d'une énumération trop longue : ce qui n'est pas cité est compté, jamais passé sous silence."""
+    left = total - shown
+    return f"{sep}et {left} autre{'s' * (left > 1)}" if left > 0 else ""
+
+
 def alive(states, e):
     return states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)
 
@@ -240,7 +246,7 @@ def climate_or_sensor(text, intent, reg, states):
         t = re.sub(r"(?i)\b(thermom[eè]tre|temp[ée]rature|temperature|humidit[ée]|capteur|sonde)\b", "", label(reg, e, dup))
         return re.sub(r"\s+", " ", t).strip() or label(reg, e, dup)
 
-    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12]) + tail
+    return ", ".join(f"{short(e)} {fmt_val(states[e['entity_id']]).replace(' °C', '').replace(' %', '%')}" for e in sel[:12]) + others(len(sel), 12, " ") + tail
 
 
 def outside_from_weather(dc, reg, states):
@@ -259,7 +265,7 @@ def query_sensor(text, reg, states):
         ups = [e for e in reg["all"] if e["domain"] == "sensor" and re.search(r"(ups|onduleur).*(etat|status)$|^(etat|status).*(ups|onduleur)", norm(e["name"]))
                and not re.search(r"\bcode\b", norm(e["name"]))]
         if ups:
-            return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in ups[:4])
+            return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in ups[:4]) + others(len(ups), 4, " | ")
         if not qt:
             return None
     cands = [e for e in reg["all"] if e["domain"] in ("sensor", "binary_sensor") and not e["technical"]]
@@ -275,7 +281,7 @@ def query_sensor(text, reg, states):
     sel = [e for e in sel if states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown")] or sel
     if len(sel) > 4 and best < 2:
         return "Précise : " + ", ".join(e["name"] for e in sel[:4]) + "…"
-    return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in sel[:4])
+    return " | ".join(f"{e['name']} : {fmt_val(states[e['entity_id']])}" for e in sel[:4]) + others(len(sel), 4, " | ")
 
 
 def sec_state(e, s):
@@ -444,7 +450,7 @@ def security_state(text, sel, reg, states):
         parts = [f"{e['name']} : {sec_state(e, states[e['entity_id']])}" for e in alarms[:3]]
         parts.append("Ouvert/alerte : " + (", ".join(e["name"] for e in bad[:5]) if bad else "rien"))
         return ". ".join(parts)
-    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']], reg.get('started'))}" for e in sel[:6])
+    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']], reg.get('started'))}" for e in sel[:6]) + others(len(sel), 6, ", ")
 
 
 # Ce qui s'ouvre et se ferme sans être piloté : « quelles fenêtres sont ouvertes ? » ne parle ni des volets ni des lampes
