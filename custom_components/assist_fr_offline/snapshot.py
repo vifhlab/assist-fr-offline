@@ -62,7 +62,9 @@ def build_snapshot(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str, Any]]
             "attributes": dict(state.attributes),
             "last_changed": state.last_changed.isoformat(),
         }
-    return {"areas": areas, "entities": entities, "all": everything}, states
+    # Home Assistant ne garde pas les dates d'un démarrage à l'autre : la plus ancienne donne le démarrage, à peu près
+    started = min((s.last_changed for s in hass.states.async_all()), default=None)
+    return {"areas": areas, "entities": entities, "all": everything, "started": started and started.isoformat()}, states
 
 
 class HassIO:

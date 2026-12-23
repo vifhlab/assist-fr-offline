@@ -89,6 +89,7 @@ async def test_snapshot_reads_the_registries(hass: HomeAssistant) -> None:
         hass.states.async_set(entity.entity_id, "on")
         async_expose_entity(hass, "conversation", entity.entity_id, True)
     snapshot, states = build_snapshot(hass)
+    assert snapshot["started"] == min(s.last_changed for s in hass.states.async_all()).isoformat()
     assert snapshot["areas"] == [{"id": area.id, "name": "Atelier", "aliases": []}]
     found = {e["entity_id"]: e for e in snapshot["all"]}
     assert found[lamp.entity_id]["area"] == area.id and found[lamp.entity_id]["aliases"] == ["Néon"]

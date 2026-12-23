@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.assist_fr_offline.const import DOMAINS
 from custom_components.assist_fr_offline.core.brain import Brain
+from custom_components.assist_fr_offline.core.readers import since
 
 from .conftest import FakeClassifier
 from .test_unknown import ent
@@ -424,7 +425,7 @@ def test_outside_is_not_a_room() -> None:
 
 def test_open_gate_is_never_left_out() -> None:
     text = "le portail et le garage sont fermés ?"
-    assert ask(text, "query_security")["reply"] == "Porte de garage : ouvert. Portail : fermé"
+    assert ask(text, "query_security")["reply"] == "Portail : fermé. Porte de garage : ouvert"
     opened = ask("bilan de la maison", "summary", cover_essai_portail="open")["reply"]
     assert opened == "Alarme Centrale : désarmée. Ouvert : Portail, Porte de garage, Fenêtre chambre. ALERTE : Fuite cuisine. Lumières allumées : 2"
     panel = (ent("alarm_control_panel.essai_a", "Alarme étage"), "armed_night")
@@ -486,7 +487,34 @@ def test_garage_door_is_not_any_door() -> None:
         door = (ent("binary_sensor.essai_garage", name, area, device_class="door"), "on")
         assert ask(question, "query_security", [front, smoke, door])["reply"] == f"{name} : ouverte"
     # deux portes demandées : l'autre n'est pas oubliée
-    assert ask("la porte d'entrée et la porte de garage sont fermées ?", "query_security", [front])["reply"] == "Porte d'entrée : fermée"
+    assert ask("la porte d'entrée et la porte de garage sont fermées ?", "query_security", [front])["reply"] == (
+        "Porte d'entrée : fermée. Je n'ai pas trouvé de porte de garage.")
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("la porte d'entrée et la porte de garage sont fermées ?", "Porte d'entrée : fermée. Porte de garage : ouvert"),
+        ("la porte d'entrée et la fenêtre sont fermées ?", "Porte d'entrée : fermée. Fenêtre chambre : ouverte"),
+        ("la porte d'entrée, le portail et l'alarme ?", "Porte d'entrée : fermée. Portail : fermé. Centrale : désarmée"),
+        # la pièce vaut pour les deux : la phrase n'est pas découpée
+        ("la porte et la fenêtre de la chambre sont fermées ?", "Fenêtre chambre : ouverte"),
+    ],
+)
+def test_each_thing_named_has_its_answer(text, reply) -> None:
+    assert ask(text, "query_security")["reply"] == reply
+
+
+def test_no_duration_from_a_restart() -> None:
+    now = datetime.now(timezone.utc)
+
+    def at(**ago):
+        return (now - timedelta(**ago)).isoformat()
+
+    assert since({"last_changed": at(hours=3)}, at(days=2)) == " depuis 3 h"
+    assert since({"last_changed": at(minutes=58)}, at(hours=1)) == ""  # appareil prêt deux minutes après le démarrage
+    assert since({"last_changed": at(minutes=40)}, at(hours=1)) == " depuis 40 min"
+    assert since({"last_changed": at(hours=3)}) == " depuis 3 h"
 
 
 def test_failed_reading_is_not_fatal(monkeypatch) -> None:

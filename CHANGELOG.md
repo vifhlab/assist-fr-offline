@@ -4,6 +4,13 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.5.1-beta.4] - 2026-12-23
+
+### Corrigé
+
+- « la porte d'entrée et la porte de garage sont fermées ? » ne donnait que l'une des deux. Chaque chose nommée a maintenant sa réponse : son état, ou « Je n'ai pas trouvé… ». De même pour l'alarme demandée avec une porte.
+- Après un redémarrage de Home Assistant, qui remet toutes les dates à zéro, une alarme était annoncée « déclenchée depuis 1 min » même si elle l'était depuis des jours. La durée n'est plus donnée tant que l'état n'a pas changé depuis le démarrage.
+
 ## [0.5.1-beta.3] - 2026-12-23
 
 ### Corrigé
@@ -106,7 +113,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.3...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.4...HEAD
+[0.5.1-beta.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.3...0.5.1-beta.4
 [0.5.1-beta.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.2...0.5.1-beta.3
 [0.5.1-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1-beta.1...0.5.1-beta.2
 [0.5.1-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1-beta.1

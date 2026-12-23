@@ -40,6 +40,7 @@ SEC_NAMES = {"portail": "portail", "porte": "porte", "portes": "porte", "garage"
              "fenetres": "fenêtre", "baie": "baie vitrée", "velux": "velux", "serrure": "serrure", "verrou": "serrure",
              "fumee": "détecteur de fumée", "incendie": "détecteur de fumée", "gaz": "détecteur de gaz", "fuite": "détecteur de fuite",
              "inondation": "détecteur de fuite", "monoxyde": "détecteur de monoxyde de carbone"}
+SEC_STATE = set("ouvert ouverte ouverts ouvertes ferme fermee fermes fermees activee active armee sont bien".split())
 GARAGE_DOOR = re.compile(r"\bportes? (de |du |d )?garages?\b")
 NO_STATE = {"unavailable": "indisponible", "unknown": "état inconnu"}
 ALARM_FR = {**NO_STATE, "disarmed": "désarmée", "armed_away": "armée (absence)", "armed_home": "armée (présence)", "armed_night": "armée (nuit)",
@@ -59,6 +60,8 @@ WHITE_K = {"chaud": 2700, "chaude": 2700, "froid": 6500, "froide": 6500, "neutre
 HELP = "Ex : allume X, ferme le volet, température, batterie onduleur, conso, porte, alarme, météo, scène, liste, qui est là, heure"
 
 
+# Le temps laissé aux appareils pour donner leur état après un démarrage
+STARTUP = timedelta(minutes=5)
 OUTSIDE = {"dehors", "exterieur", "exterieure", "exterieurs", "exterieures"}
 
 
@@ -95,10 +98,13 @@ def fmt_val(s):
     return st + UNIT_FR.get(u, (" " + u) if u else "")
 
 
-def since(s):
+def since(s, started=None):
+    """« depuis 2 h », ou rien si la date vient du démarrage de Home Assistant, qui remet toutes les dates à zéro."""
     try:
         t = datetime.fromisoformat(s["last_changed"].replace("Z", "+00:00"))
     except (KeyError, ValueError):
+        return ""
+    if started and t < datetime.fromisoformat(started) + STARTUP:
         return ""
     m = int((datetime.now(timezone.utc) - t).total_seconds() // 60)
     if m < 1:
@@ -268,13 +274,19 @@ def sec_state(e, s):
     return {"on": "ouverte", "off": "fermée"}.get(st, st)
 
 
-def not_found(toks):
-    """Phrase qui dit ce que la maison n'a pas, ou None si la demande ne nomme rien de connu."""
+def names_asked(toks):
+    """Ce que la demande nomme : « porte de garage », « alarme »…"""
     names = list(dict.fromkeys(SEC_NAMES[t] for t in toks if t in SEC_NAMES))
     if GARAGE_DOOR.search(" ".join(toks)):
         names = [n for n in names if n != "porte"]
     if any(t.startswith("alarm") for t in toks):
         names.append("alarme")
+    return names
+
+
+def not_found(names):
+    """Phrase qui dit ce que la maison n'a pas, ou None si la demande ne nomme rien de connu."""
+    names = list(dict.fromkeys(names))
     if len(names) > 1:
         return "Je n'ai trouvé ni " + " ni ".join(names) + "."
     if not names:
@@ -282,7 +294,44 @@ def not_found(toks):
     return "Je n'ai pas trouvé " + ("d'alarme." if names[0] == "alarme" else f"de {names[0]}.")
 
 
+def security_parts(text, reg):
+    """Découpe « la porte d'entrée et la porte de garage » : chaque chose nommée doit avoir sa réponse.
+
+    La phrase reste entière si une chose autre que la dernière n'est pas précisée : dans « la porte et la fenêtre de la
+    chambre », la pièce vaut sans doute pour les deux.
+    """
+    def named(toks):
+        return next((i for i, t in enumerate(toks) if t in SEC_WORDS or t.startswith("alarm")), None)
+
+    def precise(toks):
+        after = toks[named(toks) + 1:]
+        return (any(t in ("portail", "garage") or t.startswith("alarm") for t in toks) or bool(find_areas(toks, reg["areas"]))
+                or any(t not in SEC_WORDS and t not in SEC_STATE for t in query_tokens(" ".join(after))))
+
+    parts = []
+    for piece in re.split(r"\s*,\s*|\s+(?:et|ou)\s+", text):
+        if parts and (named(tokens(piece)) is None or named(tokens(parts[-1])) is None):
+            parts[-1] += " et " + piece  # « la porte du salon et de la cuisine »
+        else:
+            parts.append(piece)
+    return parts if all(precise(tokens(p)) for p in parts[:-1]) else [text]
+
+
 def query_security(text, reg, states):
+    replies, missing = [], []
+    for part in security_parts(text, reg):
+        reply = security_state(part, reg, states)
+        if reply:
+            replies.append(reply)
+        else:
+            missing += names_asked(tokens(part))
+    if missing:
+        replies.append(not_found(missing).rstrip("."))
+    return ". ".join(dict.fromkeys(replies)) + ("." if missing else "") if replies else None
+
+
+def security_state(text, reg, states):
+    """L'état de ce qui est demandé, ou None si la maison ne l'a pas."""
     toks = tokens(text)
     area_ids = find_areas(toks, reg["areas"])
     want_alarm = any(t.startswith("alarm") for t in toks)
@@ -319,7 +368,7 @@ def query_security(text, reg, states):
         gates = {e["entity_id"] for k, e in cands if k == "gate" and k in want_dc}
         sel = [e for e in sel if e.get("area") in area_ids or e["entity_id"] in gates] or sel
     qt = [t for t in query_tokens(text) if t not in SEC_WORDS and not t.startswith("alarm")
-          and t not in ("ouvert", "ouverte", "ouverts", "ouvertes", "ferme", "fermee", "fermes", "fermees", "activee", "active", "armee")]
+          and t not in SEC_STATE]
     if qt:
         sc = [(score(qt, ent_tokens(reg, e, states, False)), e) for e in sel]
         best = max((s for s, _ in sc), default=0)
@@ -341,7 +390,7 @@ def query_security(text, reg, states):
 
         sel = [e for e in reg["all"] if not e["technical"] and opens(e) and asked & set(tokens(e["name"]))]
     if not sel:
-        return not_found(toks)
+        return None
     plural = any(t.endswith("s") and t in SEC_WORDS for t in toks) or not want_dc
     if len(sel) > 6 and plural:
         # beaucoup d'éléments : on ne cite que ce qui est ouvert / en alerte, plus l'alarme
@@ -350,7 +399,7 @@ def query_security(text, reg, states):
         parts = [f"{e['name']} : {sec_state(e, states[e['entity_id']])}" for e in alarms[:3]]
         parts.append("Ouvert/alerte : " + (", ".join(e["name"] for e in bad[:5]) if bad else "rien"))
         return ". ".join(parts)
-    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']])}" for e in sel[:6])
+    return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']], reg.get('started'))}" for e in sel[:6])
 
 
 def summary(reg, states):
