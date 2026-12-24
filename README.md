@@ -18,7 +18,7 @@ L'intégration lit une phrase, reconnaît la demande, trouve les appareils conce
 | « ajoute du pain à la liste de courses » | Le pain est ajouté à la liste |
 | « mets un minuteur de dix minutes » | Pas compris : les minuteurs sont hors du champ |
 
-**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : elle montre ce que le modèle comprend, sans rien piloter et sans envoyer les phrases.
+**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : l'intégration y répond et agit dans une maison fictive, sans rien piloter pour de vrai et sans envoyer les phrases.
 
 Elle ajoute trois choses à Home Assistant :
 
@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.5. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.6. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -45,6 +45,8 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
 
 Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage », « éteins tout en bas »), à condition que les pièces y soient rangées. « En bas » désigne le rez-de-chaussée, sans la cave ; « en haut », tout ce qui est au-dessus. Sans autre capteur dans la pièce, la température vient du thermostat.
+
+Après une commande, l'agent dit ce qu'il fait et sur quels appareils : « Je règle le thermostat sur 20,5 °C. ». Une erreur de compréhension s'entend donc tout de suite.
 
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 
