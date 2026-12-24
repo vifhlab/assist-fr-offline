@@ -12,4 +12,6 @@ L'assistant dit ce qu'il fait, et comprend mieux les demandes sans nom d'apparei
 
 Le modèle n'est pas à retélécharger.
 
-[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/beta/CHANGELOG.md)
+[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/main/CHANGELOG.md)
+
+Joyeux Noël à toutes les maisons, connectées ou non ! 🎄
