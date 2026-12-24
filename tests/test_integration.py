@@ -43,7 +43,7 @@ async def test_agent_executes_action(hass: HomeAssistant, setup) -> None:
     response = await _say(hass, "allume la lampe du salon")
     assert [c.data["entity_id"] for c in calls] == ["light.salon"]
     assert response.response_type.value == "action_done"
-    assert "Lampe du salon" in response.speech["plain"]["speech"]
+    assert response.speech["plain"]["speech"] == "J'allume la lampe du salon."
 
 
 async def test_agent_ignores_unexposed_entities(hass: HomeAssistant, setup) -> None:
@@ -74,7 +74,7 @@ async def test_security_action_needs_high_confidence(hass: HomeAssistant, setup)
     setup.table = {"ouvre le portail": ("open", 0.97)}
     response = await _say(hass, "ouvre le portail")
     assert calls == []
-    assert response.speech["plain"]["speech"] == "Ouvrir Portail : tu confirmes ?"
+    assert response.speech["plain"]["speech"] == "J'ouvre le portail : tu confirmes ?"
 
 
 async def test_unknown_sentence(hass: HomeAssistant, setup) -> None:

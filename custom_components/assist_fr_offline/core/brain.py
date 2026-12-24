@@ -9,7 +9,8 @@ import re
 from . import readers as R
 from .double import settings, two_actions
 from .later import for_later
-from .resolver import INTENT_DOMAINS, KIND_OF, STOP, TYPE_OF, find_areas, floor_tokens, floor_words, hvac_mode, norm, resolve, tok_match, tokens
+from .resolver import INTENT_DOMAINS, KIND_OF, STOP, TYPE_OF, find_areas, find_places, floor_tokens, floor_words, hvac_mode, norm, resolve, tok_match, tokens
+from .speech import say
 from .unknown import COMMON, as_written, lost_places, unknown_words
 
 ACTION_SERVICE = {
@@ -61,11 +62,6 @@ SECURITY_VERBS = {
 
 NO_PLACE = {"vacuum_start", "vacuum_dock", "mower_start", "mower_dock"}  # la pièce citée = où nettoyer ou tondre
 
-SENSITIVE_VERB = {
-    "lock.unlock": "Déverrouiller", "lock.open": "Ouvrir", "cover.open_cover": "Ouvrir", "cover.set_cover_position": "Ouvrir",
-    "camera.turn_off": "Éteindre", "siren.turn_on": "Déclencher", "alarm_control_panel.alarm_disarm": "Désarmer",
-}
-
 
 def is_sensitive(call, states):
     """Action à ne pas faire par erreur : ouvrir un accès, toucher à l'alarme, couper une caméra, lancer une sirène."""
@@ -79,23 +75,12 @@ def is_sensitive(call, states):
 
 def confirm_question(calls, reg, states):
     """Question à poser avant une action sensible, ou None. Elle nomme l'action et l'appareil."""
-    names = {e["entity_id"]: e["name"] for e in reg["all"]}
-    by_verb = {}
-    for c in calls:
-        if not is_sensitive(c, states):
-            continue
-        name = names.get(c["entity_id"], c["entity_id"])
-        verb = SENSITIVE_VERB.get(c["service"], "Armer")
-        if verb == "Armer":
-            name += f" ({next((m[3] for m in R.ARM_MODES if c['service'].endswith(m[1])), '?')})"
-        elif c["service"] == "cover.set_cover_position":
-            name += f" à {c['data']['position']} %"
-        by_verb.setdefault(verb, []).append(name)
-    if not by_verb:
+    asked = [c for c in calls if is_sensitive(c, states)]
+    if not asked:
         return None
-    others = len(calls) - sum(len(n) for n in by_verb.values())
+    others = len(calls) - len(asked)
     more = f", avec {others} autre{'s' if others > 1 else ''} appareil{'s' if others > 1 else ''}" if others else ""
-    return " et ".join(f"{v} {', '.join(n)}" for v, n in by_verb.items()) + more + " : tu confirmes ?"
+    return say(asked, {e["entity_id"]: e["name"] for e in reg["all"]})[:-1] + more + " : tu confirmes ?"
 
 
 def missing_words(text, intent, r, ents, reg, states, question=False):
@@ -112,7 +97,7 @@ def missing_words(text, intent, r, ents, reg, states, question=False):
             return any(tok_match(o, t) for o in own for t in toks)
 
         if all(distinct(e) for e in ents):
-            return [r["floor_aside"]] if r["floor_aside"] else []
+            return [r["floor_aside"]] if r["floor_aside"] and r["floor_aside"] not in ("bas", "haut") else []
     other = []
     if r["other_kind"]:  # « éteins la télé » et rien d'autre qu'une enceinte
         domains = {e["domain"] for e in ents}
@@ -123,8 +108,8 @@ def missing_words(text, intent, r, ents, reg, states, question=False):
         extra |= {"portail", "portails"} | ({"garage"} if kinds == {"garage"} else set())
     if intent == "set_color":
         extra |= set(R.COLORS) | set(R.WHITE_K)
-    words = [as_written(w, text) for w in other + unknown_words(text, ents, areas, extra, question)]
-    if r["floor_aside"] and not any(set(floor_tokens(tokens(w))) & set(floor_tokens(tokens(r["floor_aside"]))) for w in words):
+    words = [as_written(w, text) for w in other + unknown_words(text, ents, areas, extra, question, r["hints"])]
+    if r["floor_aside"] and not all(r["floor_aside"] in tokens(e["name"]) for e in ents) and not any(set(floor_tokens(tokens(w))) & set(floor_tokens(tokens(r["floor_aside"]))) for w in words):
         words.append(r["floor_aside"])
     return list(dict.fromkeys(words))
 
@@ -147,9 +132,12 @@ def with_lost(text, intent, reply, reg):
     floors = {t for a in reg["areas"] if a.get("floor") for n in floor_words(a["floor"]) for t in n}
     known = {t for n in names for t in tokens(n)} | R.READING_WORDS
     lost = [w for w in lost_places(text) if not any(tok_match(t, k) for t in tokens(w) for k in known) and not set(floor_tokens(tokens(w))) & floors]
+    toks = tokens(text)
+    aside = find_places(toks, reg["areas"])[2]
+    if aside in ("bas", "haut") and aside not in known:
+        lost.append(aside)
     if not lost or reply.startswith("Je n'ai"):
         return reply
-    toks = tokens(text)
     precise = find_areas(toks, reg["areas"]) or (intent == "query_security" and reply.count(" : ") == 1)
     return f"{not_found(lost).rstrip('.')}. {reply}" if precise else not_found(lost)
 
@@ -252,6 +240,12 @@ class Brain:
         return out
 
     def process(self, text, reg, states, threshold=0.85, io=None):
+        out = self.plan(text, reg, states, threshold, io)
+        if out.get("calls"):
+            out["confirm"] = say(out["calls"], {e["entity_id"]: e["name"] for e in reg["all"]})
+        return out
+
+    def plan(self, text, reg, states, threshold, io):
         top = self.classify(text)
         intent, conf = top[0]
         out = {"text": text, "intent": intent, "confidence": round(conf, 3), "alternatives": top[1:], "handled": False}
@@ -340,8 +334,7 @@ class Brain:
             if not re.search(r"\b(liste|listes|course|courses|note|noter|ajoute|ajouter|rajoute|rajouter|achete|acheter)\b", norm(text)):
                 out["reason"] = "liste non précisée"
                 return out
-            out.update(handled=True, calls=[{"service": "todo.add_item", "entity_id": e["entity_id"], "data": {"item": item}}],
-                       confirm=f"{item} ajouté à {e['name']}")
+            out.update(handled=True, calls=[{"service": "todo.add_item", "entity_id": e["entity_id"], "data": {"item": item}}])
             return out
         if intent == "todo_complete":
             e = R.todo_target(text, reg, states)
@@ -357,7 +350,7 @@ class Brain:
                 out.update(handled=True, reply=f"{item} : pas dans {e['name']}.")
                 return out
             out.update(handled=True, calls=[{"service": "todo.update_item", "entity_id": e["entity_id"],
-                                             "data": {"item": found, "status": "completed"}}], confirm=f"{found} coché dans {e['name']}")
+                                             "data": {"item": found, "status": "completed"}}])
             return out
         if intent == "activate":
             cands = [e for e in reg["all"] if e["domain"] in ("scene", "script") and e["exposed"]]
@@ -368,8 +361,7 @@ class Brain:
                     out.update(handled=True, ask=True, reply="Précise : " + listing(e["name"] for e in sel) + " ?")
                 return out
             e = sel[0]
-            out.update(handled=True, calls=[{"service": f"{e['domain']}.turn_on", "entity_id": e["entity_id"], "data": {}}],
-                       confirm=f"{e['name']} lancé")
+            out.update(handled=True, calls=[{"service": f"{e['domain']}.turn_on", "entity_id": e["entity_id"], "data": {}}])
             return out
         if intent in ("set_color", "set_fan_speed", "media_mute", "media_unmute"):
             base = {"set_color": "turn_on", "set_fan_speed": "turn_on", "media_mute": "media_pause", "media_unmute": "media_pause"}[intent]
@@ -473,7 +465,9 @@ class Brain:
             return finish(out, [], ents, missing, reg, states)
         # plusieurs appareils : accepté si nommés un par un, ou au pluriel / par pièce pour lumières et volets ; sinon on demande
         if len(ents) > 1 and not r["by_name"]:
-            group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents)
+            # « le salon à 30 % » ne dit pas s'il s'agit des lampes ou des volets
+            group_ok = (r["plural"] or r["areas"]) and all(e["domain"] in ("light", "cover") for e in ents) and (
+                r["types"] or intent == "set_brightness" or len({e["domain"] for e in ents}) == 1)
             if not group_ok:
                 out.update(handled=True, ask=True, reply="Précise : " + listing(label(e) for e in ents) + " ?")
                 return out

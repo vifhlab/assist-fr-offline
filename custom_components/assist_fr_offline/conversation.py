@@ -15,6 +15,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import AssistFrConfigEntry, Runtime
 from .const import CONFIRM_DELAY, DOMAIN
 from .core.resolver import norm
+from .core.speech import say
 from .handover import async_ask_home_assistant
 from .snapshot import ASSISTANT
 
@@ -73,9 +74,7 @@ class AssistFrConversationEntity(conversation.ConversationEntity):
                 response.async_set_error(intent.IntentResponseErrorCode.FAILED_TO_HANDLE, "Échec : " + " ; ".join(failures))
             else:
                 response.async_set_results(success_results=targets)
-                names = list(dict.fromkeys(t.name for t in targets))
-                more = f" et {len(names) - 4} autres" if len(names) > 4 else ""
-                response.async_set_speech(plan.get("confirm") or "C'est fait : " + ", ".join(names[:4]) + more + ".")
+                response.async_set_speech(plan.get("confirm") or say(plan["calls"], {t.id: t.name for t in targets}))
         elif plan.get("handled") and plan.get("reply"):
             ask = bool(plan.get("ask"))
             response.response_type = intent.IntentResponseType.QUERY_ANSWER

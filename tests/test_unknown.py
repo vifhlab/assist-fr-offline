@@ -99,21 +99,21 @@ def test_robot_room_is_where_to_clean() -> None:
 
 def test_sensitive_question_names_the_action() -> None:
     out = plan("ouvre le portail", "open", PORTAIL)
-    assert out["confirm_question"] == "Ouvrir Portail : tu confirmes ?"
+    assert out["confirm_question"] == "J'ouvre le portail : tu confirmes ?"
     assert [c["service"] for c in out["calls"]] == ["cover.open_cover"]
     out = plan("ouvre le portail du voisin", "open", PORTAIL)
     assert "calls" not in out
-    assert out["reply"] == "Je n'ai pas trouvé « voisin ». Ouvrir Portail : tu confirmes ?"
+    assert out["reply"] == "Je n'ai pas trouvé « voisin ». J'ouvre le portail : tu confirmes ?"
     assert "confirm_question" not in plan("ferme le portail", "close", PORTAIL)
 
 
 @pytest.mark.parametrize(
     ("text", "intent", "entity", "question"),
     [
-        ("déverrouille la porte", "unlock", ent("lock.l", "Porte"), "Déverrouiller Porte : tu confirmes ?"),
-        ("arme l'alarme pour la nuit", "alarm_arm", ent("alarm_control_panel.a", "Alarme"), "Armer Alarme (nuit) : tu confirmes ?"),
-        ("éteins la caméra", "turn_off", ent("camera.c", "Caméra"), "Éteindre Caméra : tu confirmes ?"),
-        ("mets le portail à 30 %", "set_position", PORTAIL, "Ouvrir Portail à 30 % : tu confirmes ?"),
+        ("déverrouille la porte", "unlock", ent("lock.l", "Porte"), "Je déverrouille la porte : tu confirmes ?"),
+        ("arme l'alarme pour la nuit", "alarm_arm", ent("alarm_control_panel.a", "Alarme"), "J'arme l'alarme en mode nuit : tu confirmes ?"),
+        ("éteins la caméra", "turn_off", ent("camera.c", "Caméra"), "J'éteins la caméra : tu confirmes ?"),
+        ("mets le portail à 30 %", "set_position", PORTAIL, "Je mets le portail à 30 % : tu confirmes ?"),
     ],
 )
 def test_sensitive_actions(text, intent, entity, question) -> None:

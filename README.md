@@ -18,7 +18,7 @@ L'intégration lit une phrase, reconnaît la demande, trouve les appareils conce
 | « ajoute du pain à la liste de courses » | Le pain est ajouté à la liste |
 | « mets un minuteur de dix minutes » | Pas compris : les minuteurs sont hors du champ |
 
-**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : elle montre ce que le modèle comprend, sans rien piloter et sans envoyer les phrases.
+**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : l'intégration y répond et agit dans une maison fictive, sans rien piloter pour de vrai et sans envoyer les phrases.
 
 Elle ajoute trois choses à Home Assistant :
 
@@ -26,7 +26,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.5. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.5.6. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -44,7 +44,9 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 
 Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
 
-Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage »), à condition que les pièces y soient rangées. Sans autre capteur dans la pièce, la température vient du thermostat.
+Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage », « éteins tout en bas »), à condition que les pièces y soient rangées. « En bas » désigne le rez-de-chaussée, sans la cave ; « en haut », tout ce qui est au-dessus. Sans autre capteur dans la pièce, la température vient du thermostat.
+
+Après une commande, l'agent dit ce qu'il fait et sur quels appareils : « Je règle le thermostat sur 20,5 °C. ». Une erreur de compréhension s'entend donc tout de suite.
 
 Seules les **entités exposées à Assist** sont vues et pilotées (Paramètres > Assistants vocaux > Exposer).
 
@@ -96,7 +98,7 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
-| Demander confirmation avant une action sensible | Activé | L'agent demande « Ouvrir Portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
+| Demander confirmation avant une action sensible | Activé | L'agent demande « J'ouvre le portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
 | Passer à Home Assistant les phrases non comprises | Désactivé | Home Assistant essaie à son tour ce que l'intégration n'a pas compris (voir [Les façons de l'utiliser](#les-façons-de-lutiliser)) |
 | Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
@@ -129,7 +131,7 @@ data:
 response_variable: reponse
 ```
 
-La réponse à dire est dans `reponse.response.speech.plain.speech`. « C'est fait » veut dire que les ordres sont partis sans erreur, pas que l'appareil a bougé : pour le savoir, demander son état.
+La réponse à dire est dans `reponse.response.speech.plain.speech`. « J'allume la lampe du salon. » veut dire que l'ordre est parti sans erreur, pas que l'appareil a bougé : pour le savoir, demander son état.
 
 ### Avec les phrases d'origine de Home Assistant
 
@@ -205,7 +207,7 @@ La réponse :
 | `handled` | `true` si la phrase a été comprise et qu'il y a quelque chose à faire ou à dire |
 | `calls` | Les appels à faire : `service`, `entity_id`, `data` |
 | `entities` | Les appareils retenus, pour les commandes d'appareils |
-| `confirm` | La phrase de confirmation à dire après une action |
+| `confirm` | Avec `calls` : la phrase qui dit l'action (« Je ferme le volet du salon. ») |
 | `reply` | La réponse à une question |
 | `ask` | `true` si `reply` est une question à la personne (« Précise : … ») |
 | `unknown` | Les mots qui désignent un appareil ou un lieu introuvable. Dans ce cas, `calls` est absent |

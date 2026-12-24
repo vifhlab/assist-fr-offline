@@ -45,7 +45,7 @@ async def _missed(hass, **data):
 @pytest.mark.parametrize("answer", ["oui", "Oui.", "OK vas-y !", "d'accord", "oui s'il te plaît"])
 async def test_yes_executes_once(hass: HomeAssistant, portail, answer) -> None:
     asked, speech = await _talk(hass, "ouvre le portail")
-    assert speech == "Ouvrir Portail : tu confirmes ?" and asked.continue_conversation is True and portail == []
+    assert speech == "J'ouvre le portail : tu confirmes ?" and asked.continue_conversation is True and portail == []
     done, speech = await _talk(hass, answer, asked.conversation_id)
     assert [c.data["entity_id"] for c in portail] == ["cover.portail"]
     assert done.response.response_type.value == "action_done" and done.continue_conversation is False
@@ -87,7 +87,7 @@ async def test_confirmation_can_be_disabled(hass: HomeAssistant, portail) -> Non
 async def test_process_does_not_wait_for_an_answer(hass: HomeAssistant, portail) -> None:
     plan = await hass.services.async_call(DOMAIN, "process", {"text": "ouvre le portail", "execute": True}, blocking=True, return_response=True)
     assert plan["executed"] is True and len(portail) == 1
-    assert plan["confirm_question"] == "Ouvrir Portail : tu confirmes ?"
+    assert plan["confirm_question"] == "J'ouvre le portail : tu confirmes ?"
 
 
 async def test_suggestion_runs_after_yes(hass: HomeAssistant, portail) -> None:
@@ -95,7 +95,8 @@ async def test_suggestion_runs_after_yes(hass: HomeAssistant, portail) -> None:
     lights = async_mock_service(hass, "light", "turn_on")
     asked, speech = await _talk(hass, "allume la lampe du bureau")
     assert speech == "Je n'ai pas trouvé « bureau ». Tu veux dire Lampe du salon ?" and lights == []
-    await _talk(hass, "oui", asked.conversation_id)
+    _, speech = await _talk(hass, "oui", asked.conversation_id)
+    assert speech == "J'allume la lampe du salon."
     assert [c.data["entity_id"] for c in lights] == ["light.salon"]
     plan = await hass.services.async_call(DOMAIN, "process", {"text": "allume la lampe du bureau", "execute": True}, blocking=True, return_response=True)
     assert plan["executed"] is False and len(lights) == 1

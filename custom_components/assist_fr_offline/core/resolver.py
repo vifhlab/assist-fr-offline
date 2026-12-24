@@ -26,7 +26,7 @@ TYPE_WORDS = {
     "siren": "sirene sirenes",
     "switch": "prise prises interrupteur multiprise",
     "climate": "clim climatisation climatiseur chauffage radiateur radiateurs thermostat pac chaudiere convecteur",
-    "media_player": "tele tv television enceinte enceintes musique radio ampli chromecast sono son",
+    "media_player": "tele tv television enceinte enceintes musique radio ampli chromecast sono son lecteur lecteurs",
     "fan": "ventilateur ventilo hotte vmc purificateur",
     "vacuum": "aspirateur robot aspi serpilliere",
     "valve": "vanne vannes robinet electrovanne arrivee arrosage",
@@ -60,6 +60,18 @@ INTENT_DOMAINS = {
     "press_button": ["button", "input_button"], "select_option": ["select", "input_select", "climate"], "set_number": ["number", "input_number"],
     "automation_on": ["automation"], "automation_off": ["automation"],
 }
+# Mots qui ne nomment pas l'appareil mais ne peuvent parler que de lui : « tonds la pelouse », « monte la température ».
+# Lus pour ces intentions seulement, et si la phrase ne nomme aucun appareil qu'elles concernent.
+HINTS = {
+    "climate": "temperature chaleur degre",
+    "media_player": "volume chanson morceau piste titre lecture pause playlist album podcast",
+    "light": "luminosite",
+    "lawn_mower": "tonds tond tondre tonte pelouse gazon",
+    "vacuum": "aspire aspirer menage",
+}
+HINT_OF = {f: d for d, ws in HINTS.items() for w in ws.split() for f in (w, w + "s")}
+HINT_INTENTS = {"increase", "decrease", "set_temperature", "set_brightness", "set_position", "set_volume", "media_pause", "media_resume",
+                "media_next", "media_previous", "vacuum_start", "vacuum_dock", "mower_start", "mower_dock"}
 NEEDS_TARGET = {"lock", "unlock", "valve_open", "valve_close", "mower_start", "mower_dock", "press_button", "select_option", "set_number", "automation_on", "automation_off", "turn_on", "turn_off", "open", "close", "stop", "set_position", "set_brightness", "increase", "decrease", "set_temperature", "set_mode", "query_state", "vacuum_start", "vacuum_dock"}
 
 SYN = [{"tele", "tv", "television"}, {"clim", "climatisation", "climatiseur"}, {"aspirateur", "aspi", "robot"}, {"enceinte", "enceintes"},
@@ -197,11 +209,58 @@ def _find_floors(toks, areas, room_words):
     return [fid for fid, words in found.items() if not any(words < other for other in found.values())]
 
 
+# « tout en bas », « les volets du haut », mais ni « de haut en bas » ni « le haut-parleur »
+STOREY = re.compile(r"(?<!haut )(?<!bas )\b(?:(d en|du|ceux d en|celles d en)|en) (bas|haut)\b(?! parleur)")
+MOVES = re.compile(r"\b(re)?(mont|descend|baiss|abaiss|lev|met)(e|s|es|ez|er|re|ez|ons|tre|tez)?\b")
+
+
+def storey_said(toks):
+    """« bas » ou « haut » si la phrase désigne ainsi une partie de la maison, et non un sens : « descends le volet en bas »."""
+    text = " ".join(toks)
+    said = STOREY.search(text)
+    if not said:
+        return None
+    types = {TYPE_OF.get(t) for t in toks} - {None}
+    if not said[1] and (types & {"cover", "media_player"} or not types):
+        if MOVES.search(text) or "cover" in types and not re.search(r"\b(ouvr|ouvert|ferm)", text):
+            return None  # un sens, pas un lieu : « monte le son », « les volets en haut »
+    return said[2]
+
+
+def _level(floor):
+    """Le niveau d'un étage, d'après son nom (0 pour le rez-de-chaussée), sinon d'après son réglage dans Home Assistant."""
+    for words in floor_words(floor):
+        if words & {"rez", "chaussee"}:
+            return 0
+        if words & {"sous", "cave"}:
+            return -1
+        if words & {"etage", "niveau"}:
+            number = next((int(w) for w in words if w.isdigit()), None)
+            if number is not None or "etage" in words:
+                return 1 if number is None else number
+    return floor.get("level")
+
+
+def _storey_floors(storey, areas):
+    """Le bas est le rez-de-chaussée, sans la cave ; le haut est tout ce qui est au-dessus. Rien si la maison ne le dit pas."""
+    floors = {a["floor"]["id"]: a["floor"] for a in areas if a.get("floor")}
+    levels = {fid: level for fid, floor in floors.items() if (level := _level(floor)) is not None and level >= 0}
+    ground = min(levels.values(), default=0)
+    if ground and len(set(levels.values())) < 2:
+        ground = 0  # un seul étage connu, au-dessus du sol
+    return [fid for fid, level in levels.items() if (level == ground if storey == "bas" else level > ground)]
+
+
 def find_places(toks, areas):
     """Les pièces demandées, et l'étage s'il est nommé : (identifiants des pièces, nom de l'étage, étage laissé de côté)."""
     rooms = _find_rooms(toks, areas)
     named = {t for a in areas if a["id"] in rooms for n in [a["name"], *a.get("aliases", [])] for t in tokens(n) if t not in STOP}
     floors = _find_floors(toks, areas, named)
+    storey = None if floors else storey_said(toks)
+    if storey and storey not in named:
+        floors = _storey_floors(storey, areas)
+        if not floors and not rooms:
+            return [], None, storey
     there = [a["id"] for a in areas if a.get("floor") and a["floor"]["id"] in floors]
     name = next((a["floor"]["name"] for a in areas if a["id"] in there), None)
     if not rooms:
@@ -267,7 +326,8 @@ def number(text, names=()):
     """Le nombre demandé et le mot qui le précède : (20.0, "a") pour « à 20 », (None, None) sans nombre.
 
     Un numéro qui fait partie d'un nom d'appareil ou de pièce (« lampe 2 ») ne compte pas. Un nombre suivi de « % »
-    ou de « degrés » passe avant les autres, une heure ou une durée après.
+    ou de « degrés » passe avant les autres, puis celui qui suit « à », « sur » ou « de » (« la chambre 1 à 21 »), une
+    heure ou une durée en dernier.
     """
     toks = norm(re.sub(r"(\d)\s*(%|°)", r"\1 \2 ", text).replace("°", " degres ")).split()
     known = [tokens(n) for n in names]
@@ -281,7 +341,7 @@ def number(text, names=()):
         elif any((before, t) in pairwise(n) for n in known):
             continue
         else:
-            rank = 2 if re.match(r"(h|heures?|min|minutes?|secondes?)( |$)", after) else 1
+            rank = 3 if re.match(r"(h|heures?|min|minutes?|secondes?)( |$)", after) else 1 if before in ("a", "au", "sur", "de") else 2
         found.append((rank, i, float(t.replace(",", ".")), before))
     return min(found)[2:] if found else (None, None)
 
@@ -291,18 +351,31 @@ def resolve(text, intent, reg, states=None):
     toks = tokens(text)
     areas = reg["areas"]
     ents = [e for e in reg["entities"] if e.get("exposed", True)]
-    area_ids, floor, floor_aside = find_places(toks, areas)
+    said = toks
+    if intent in ("open", "close", "stop", "set_position") and not any(t in TYPE_OF for t in toks):
+        said = [t for t in toks if t not in ("bas", "haut")]  # « tout en haut », sans dire quoi : un sens, pas un étage
+    area_ids, floor, floor_aside = find_places(said, areas)
     if intent in ("vacuum_start", "vacuum_dock", "mower_start", "mower_dock"):
         area_ids = []  # la pièce = où nettoyer/tondre, pas où est l'appareil
-    types = {TYPE_OF[t] for t in toks if t in TYPE_OF}
     doms = INTENT_DOMAINS.get(intent, [])
+    places = {t for a in areas if a["id"] in area_ids for n in [a["name"], *a.get("aliases", [])] for t in tokens(n)}
+    types = {TYPE_OF[t] for t in toks if t in TYPE_OF}
+    # « le chauffage dans le garage » : le garage est ici un lieu. « La porte du garage » reste la porte de garage.
+    besides = {TYPE_OF[t] for t in toks if t in TYPE_OF and t not in places} - {"lock"}
+    types = besides or types
+    hints = set()
+    if intent in HINT_INTENTS and not types & set(doms):
+        hints = {t for t in toks if HINT_OF.get(t) in doms and t not in places}
+        types |= {HINT_OF[t] for t in hints}
     types |= {x for t in list(types) for x in TYPE_ALSO.get(t, ())}
     if intent in ("list_on", "list_off"):
         doms = doms + sorted(types & LIST_NAMED)
-    places = {t for a in areas if a["id"] in area_ids for n in [a["name"], *a.get("aliases", [])] for t in tokens(n)}
+
+    def says(name):  # une enceinte appelée « Chambre » n'est pas nommée par « la lumière de la chambre »
+        return any(t not in places or t in TYPE_OF for t in tokens(name) if t not in STOP) and phrase_score(name, toks) >= 0.8
 
     def named(ds):
-        return any(e["domain"] in ds and max(phrase_score(n, toks) for n in [e["name"]] + e.get("aliases", [])) >= 0.8 for e in ents)
+        return any(e["domain"] in ds and any(says(n) for n in [e["name"]] + e.get("aliases", [])) for e in ents)
 
     if intent in ANY_TYPE and any(t in TYPE_OF and t not in places for t in toks) and not types & set(doms) and not named(doms):
         doms = []  # « arrête l'aspirateur » ne désigne pas un volet, même si seuls les volets savent s'arrêter
@@ -362,7 +435,7 @@ def resolve(text, intent, reg, states=None):
         picked = [e for e in cands if e.get("area") in area_ids]
         if not types and intent in ("turn_on", "turn_off"):
             picked = [e for e in picked if e["domain"] == "light"]  # "allume le salon" = lumières
-        if not picked and types and any(t in TYPE_OF for a in areas if a["id"] in area_ids for t in tokens(a["name"])):
+        if not picked and types and not besides and any(t in TYPE_OF for a in areas if a["id"] in area_ids for t in tokens(a["name"])):
             # le nom de pièce est aussi un mot d'appareil (« garage ») : on cherche l'appareil partout, sans effet de groupe
             aw = {t for a in areas if a["id"] in area_ids for t in tokens(a["name"])}
             picked = [e for e in cands if any(set(tokens(n)) & aw for n in [e["name"]] + e.get("aliases", []))]
@@ -394,6 +467,6 @@ def resolve(text, intent, reg, states=None):
         "intent": intent, "areas": area_ids, "types": sorted(types), "entities": [e["entity_id"] for e in picked],
         "value": value, "value_after": before,
         "plural": any(t in ("les", "tous", "toutes", "tout") for t in toks) or any(t.endswith("s") and t in TYPE_OF for t in toks),
-        "by_name": bool(scored), "floor": floor, "floor_aside": floor_aside,
+        "by_name": bool(scored), "hints": hints, "floor": floor, "floor_aside": floor_aside,
         "other_kind": bool(picked) and all(fits.get(e["entity_id"]) == -1 for e in picked),
     }
