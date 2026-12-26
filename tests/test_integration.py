@@ -7,10 +7,11 @@ from homeassistant.components.homeassistant.exposed_entities import async_expose
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.setup import async_setup_component
 
-from custom_components.assist_fr_offline.const import MODELS
+from custom_components.assist_fr_offline import const
 
 DOMAIN = "assist_fr_offline"
 AGENT = "conversation.assist_fr_hors_ligne"
+NEWEST, OLDER = const.model_versions(const.DEFAULT_MODEL)
 
 
 @pytest.fixture
@@ -98,17 +99,36 @@ async def test_config_flow(hass: HomeAssistant, fake_model) -> None:
     assert await async_setup_component(hass, "homeassistant", {})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "form"
-    assert result["description_placeholders"] == {"version": "1.0"}
+    assert result["description_placeholders"] == {"version": NEWEST}
+    assert _version_field(result) == (NEWEST, [NEWEST, OLDER])
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"model": "petit", "threshold": 0.9})
     assert result["type"] == "create_entry"
     assert result["options"] == {"model": "petit", "threshold": 0.9, "confirm_sensitive": True, "hand_over": False, "log_missed": True}
 
 
-async def test_options_show_model_version(hass: HomeAssistant, monkeypatch) -> None:
-    """Si les modèles n'ont plus tous la même version, elles sont toutes citées sous le menu."""
+def _version_field(result):
+    """Version proposée par défaut dans le formulaire, et liste du menu."""
+    for key, field in result["data_schema"].schema.items():
+        if key == "model_version":
+            return key.default(), field.config["options"]
+    raise AssertionError("pas de choix de version")
+
+
+async def test_install_with_an_older_version(hass: HomeAssistant, fake_model) -> None:
     assert await async_setup_component(hass, "homeassistant", {})
-    entry = MockConfigEntry(domain=DOMAIN, options={"model": "complet", "threshold": 0.85})
-    entry.add_to_hass(hass)
-    monkeypatch.setitem(MODELS["petit"], "version", "1.1")
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["description_placeholders"]["version"] == "1.0, 1.1"
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"model": "petit-int8", "model_version": OLDER})
+    assert result["options"]["model"] == "petit-int8"
+    assert result["options"]["model_version"] == OLDER
+
+
+async def test_options_offer_both_versions(hass: HomeAssistant, setup) -> None:
+    """Le menu montre la version en service ; la plus récente n'est pas enregistrée, pour suivre les mises à jour."""
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    for shown, chosen, saved in ((NEWEST, OLDER, OLDER), (OLDER, OLDER, OLDER), (OLDER, NEWEST, None), (NEWEST, NEWEST, None)):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert _version_field(result) == (shown, [NEWEST, OLDER])
+        await hass.config_entries.options.async_configure(result["flow_id"], {"model": "complet", "model_version": chosen})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.options.get("model_version") == saved
+        assert entry.runtime_data.active["version"] == chosen

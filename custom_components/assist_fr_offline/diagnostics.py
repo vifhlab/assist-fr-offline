@@ -17,6 +17,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AssistF
     return {
         "integration_version": runtime.version,
         "selected_model": runtime.model,
+        "selected_model_version": runtime.model_version,
         "active_model": runtime.active,
         "threshold": runtime.threshold,
         "confirm_sensitive": runtime.confirm_sensitive,

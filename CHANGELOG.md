@@ -4,6 +4,24 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.6.0-beta.1] - 2026-12-26
+
+### Modifié
+
+- Les six modèles passent en version 1.1. La mise à jour garde le modèle choisi (Complet ou Petit, en fp32, fp16 ou int8) et télécharge sa version 1.1 au redémarrage, une seule fois, de 54 à 273 Mo. La 1.0 répond en attendant.
+- « Monte la lampe du salon de 10 % » ajoute 10 % au lieu de régler à 10 %. Pareil pour « baisse le volet de 20 % » et « baisse le son de la télé de 10 ».
+- « Combien de temps reste-t-il ? » n'est plus pris pour une question sur la météo, ni « lance le mode vacances pour la sécurité » pour un ordre à l'alarme. « Désarme l'alarme » suivi de son nom est mieux compris.
+
+### Ajouté
+
+- Choix de la version du modèle, à l'installation et dans les options : 1.1 par défaut, ou 1.0. En gardant la plus récente, on reçoit aussi les suivantes avec les mises à jour ; une version plus ancienne choisie exprès reste en place.
+- Les diagnostics donnent la version choisie.
+
+### Connu
+
+- « Mode de la maison : invités » est pris pour une scène à lancer au lieu d'un choix d'option.
+- Avec les modèles Petit, « allume le toasteur » est pris pour un départ de la tondeuse.
+
 ## [0.5.6] - 2026-12-24
 
 Essayée d'abord en version bêta, 0.5.6-beta.1 et 0.5.6-beta.2.
@@ -192,7 +210,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0-beta.1...beta
+[0.6.0-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...0.6.0-beta.1
 [0.5.6]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...0.5.6
 [0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5
 [0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4

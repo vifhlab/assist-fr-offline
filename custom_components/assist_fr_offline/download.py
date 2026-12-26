@@ -13,7 +13,7 @@ import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN, HF_URL, MODELS
+from .const import DOMAIN, HF_URL, MODELS, model_spec, model_versions
 
 _LOGGER = logging.getLogger(__name__)
 _CHUNK = 1 << 20
@@ -41,13 +41,17 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def check_files(directory: Path, model: str) -> tuple[list[str], dict | None]:
-    """Compare le dossier au modèle attendu (à appeler hors de la boucle d'événements).
+def missing_files(directory: Path, spec: dict) -> list[str]:
+    """Rend les fichiers absents du dossier, ou dont l'empreinte ne correspond pas (hors de la boucle d'événements)."""
+    return [
+        name for name, digest in spec["files"].items()
+        if not (path := directory / name).is_file() or sha256_file(path) != digest
+    ]
 
-    Rend les fichiers absents ou dont l'empreinte ne correspond pas, et, s'il en manque, la description du modèle
-    précédent (version, fichiers) quand il est là en entier et que cette version de l'intégration l'accepte encore.
-    """
-    found: dict[str, str | None] = {}
+
+def find_version(directory: Path, model: str) -> dict | None:
+    """Rend la version du modèle qui se trouve en entier dans le dossier, si elle est encore proposée."""
+    found: dict[str, str | None] = {}  # les versions ont des fichiers en commun : une seule lecture de chacun
 
     def matches(name: str, digest: str) -> bool:
         if name not in found:
@@ -55,31 +59,25 @@ def check_files(directory: Path, model: str) -> tuple[list[str], dict | None]:
             found[name] = sha256_file(path) if path.is_file() else None
         return found[name] == digest
 
-    spec = MODELS[model]
-    missing = [name for name, digest in spec["files"].items() if not matches(name, digest)]
-    if missing:
-        for previous in spec.get("previous", []):
-            if all(matches(name, digest) for name, digest in previous["files"].items()):
-                return missing, previous
-    return missing, None
+    for spec in model_versions(model).values():
+        if all(matches(name, digest) for name, digest in spec["files"].items()):
+            return spec
+    return None
 
 
 def _find_other(root: Path, model: str) -> tuple[Path, dict] | None:
-    """Cherche une autre version du modèle, entière et acceptée : elle peut répondre en attendant celle choisie."""
-    for other, spec in MODELS.items():
+    """Cherche un autre modèle, entier et accepté : il peut répondre en attendant celui choisi."""
+    for other in MODELS:
         directory = root / other
         if other == model or not directory.is_dir():
             continue
-        missing, previous = check_files(directory, other)
-        if not missing:
+        if (spec := find_version(directory, other)) is not None:
             return directory, spec
-        if previous is not None:
-            return directory, previous
     return None
 
 
 def remove_other_models(root: Path, model: str) -> None:
-    """Efface les autres versions du modèle (à appeler une fois celle choisie en service).
+    """Efface les autres modèles (à appeler une fois celui choisi en service).
 
     Seuls les dossiers qui portent le nom d'un modèle de l'intégration sont touchés.
     """
@@ -133,27 +131,30 @@ async def async_ensure_model(
     hass: HomeAssistant,
     model: str,
     on_previous: Callable[[Path, dict], Awaitable[None]] | None = None,
+    version: str | None = None,
 ) -> Path:
-    """Rend le dossier du modèle, après téléchargement des fichiers manquants.
+    """Rend le dossier du modèle, après téléchargement des fichiers manquants. Sans version, c'est la plus récente.
 
     Les fichiers arrivent dans un dossier d'attente et ne remplacent ceux en place qu'une fois tous vérifiés : un
     téléchargement interrompu laisse l'ancien modèle intact, et reprend ensuite aux fichiers qui manquent encore.
-    on_previous est appelé avant le téléchargement si un modèle déjà là est utilisable en attendant : le précédent
-    de la même version, sinon une autre version (complet, petit…).
+    on_previous est appelé avant le téléchargement si un modèle déjà là est utilisable en attendant : une autre
+    version du même modèle, sinon un autre modèle (complet, petit…).
     """
+    spec = model_spec(model, version)
     directory = model_dir(hass, model)
+    staging = directory / STAGING
     await hass.async_add_executor_job(lambda: directory.mkdir(parents=True, exist_ok=True))
-    todo, previous = await hass.async_add_executor_job(check_files, directory, model)
+    todo = await hass.async_add_executor_job(missing_files, directory, spec)
     if not todo:
+        # Il peut rester des fichiers d'une autre version, demandée puis abandonnée
+        await hass.async_add_executor_job(lambda: shutil.rmtree(staging, ignore_errors=True))
         return directory
     if on_previous is not None:
-        if previous is not None:
-            await on_previous(directory, previous)
+        if (installed := await hass.async_add_executor_job(find_version, directory, model)) is not None:
+            await on_previous(directory, installed)
         elif other := await hass.async_add_executor_job(_find_other, directory.parent, model):
             await on_previous(*other)
-    spec = MODELS[model]
-    staging = directory / STAGING
-    waiting, _ = await hass.async_add_executor_job(check_files, staging, model)
+    waiting = await hass.async_add_executor_job(missing_files, staging, spec)
     for name in todo:
         if name not in waiting:
             continue
