@@ -46,7 +46,7 @@ def installed(hass, monkeypatch, tmp_path):
     monkeypatch.setattr(engine, "NumpyClassifier", FileClassifier)
     monkeypatch.setattr(FileClassifier, "loaded", [])
     spec = {"name": "Complet fp32", "repo": "exemple/modele", "revision": "abc", "version": "2.0", "files": _digests(NEW),
-            "previous": [{"version": "1.0", "files": _digests(OLD)}]}
+            "previous": [{"version": "1.0", "revision": "avant", "files": _digests(OLD)}]}
     monkeypatch.setitem(const.MODELS, "complet", spec)
     directory = download.model_dir(hass, "complet")
     directory.mkdir(parents=True)
@@ -338,8 +338,8 @@ async def test_diagnostics(hass, aioclient_mock, installed):
     _serve(aioclient_mock, model={"status": 503})
     entry = await _start(hass)
     data = await async_get_config_entry_diagnostics(hass, entry)
-    assert data["selected_model"] == "complet"
-    assert data["active_model"] == {"model": "complet", "version": "1.0", "revision": None}
+    assert (data["selected_model"], data["selected_model_version"]) == ("complet", "2.0")
+    assert data["active_model"] == {"model": "complet", "version": "1.0", "revision": "avant"}
     assert (data["threshold"], data["loading"], data["retry_scheduled"]) == (0.85, False, True)
     assert "503" in data["last_error"]
     assert (data["confirm_sensitive"], data["log_missed"], data["missed_phrases_count"]) == (True, False, 0)
@@ -382,3 +382,83 @@ def test_previous_models_are_declared_like_current(model):
         assert {"config.json", "tokenizer.json"} < set(files)
         assert sum(name.endswith((".safetensors", ".onnx")) for name in files) == 1
         assert files != spec["files"]
+        assert len(previous["revision"]) == 40 and previous["revision"] != spec["revision"]
+
+
+def test_all_models_offer_the_same_versions():
+    """Le menu est commun à tous les modèles : chaque version proposée doit exister pour chacun."""
+    assert len({tuple(const.model_versions(model)) for model in const.MODELS}) == 1
+
+
+def _serve_version(aioclient_mock, version, files, **kwargs):
+    spec = const.model_spec("complet", version)
+    for name, data in files.items():
+        url = const.HF_URL.format(repo=spec["repo"], revision=spec["revision"], file=name)
+        aioclient_mock.get(url, **(kwargs.get(name.split(".")[0]) or {"content": data}))
+
+
+async def _choose_version(hass, entry, version):
+    options = {"model": "complet", "threshold": 0.85, **({"model_version": version} if version else {})}
+    hass.config_entries.async_update_entry(entry, options=options)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_older_version_can_be_chosen_and_stays(hass, aioclient_mock, installed):
+    """Mise à jour vers la nouvelle version, retour voulu à l'ancienne, qui survit aux redémarrages."""
+    _serve(aioclient_mock)
+    entry = await _start(hass)
+    assert entry.runtime_data.active["version"] == "2.0"
+    _serve_version(aioclient_mock, "1.0", OLD)
+    await _choose_version(hass, entry, "1.0")
+    assert entry.runtime_data.brain.classifier.config == b"ancien"
+    assert _card(hass) == "Modèle actif : Complet fp32 (version 1.0)"
+    assert {name: (installed / name).read_bytes() for name in OLD} == OLD
+
+    count = aioclient_mock.call_count
+    for _ in range(2):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.runtime_data.active["version"] == "1.0"
+    assert aioclient_mock.call_count == count
+
+    await _choose_version(hass, entry, None)
+    assert entry.runtime_data.active["version"] == "2.0"
+
+
+async def test_failed_return_to_older_version(hass, aioclient_mock, installed):
+    """Version plus ancienne introuvable : la nouvelle répond encore. Y revenir vide le dossier d'attente."""
+    _serve(aioclient_mock)
+    entry = await _start(hass)
+    _serve_version(aioclient_mock, "1.0", OLD, model={"status": 503})
+    await _choose_version(hass, entry, "1.0")
+    assert entry.runtime_data.active["version"] == "2.0"
+    assert _issues(hass) == {"model_update_failed"}
+    assert (installed / download.STAGING).is_dir()
+    await _choose_version(hass, entry, None)
+    assert entry.runtime_data.active["version"] == "2.0"
+    assert _issues(hass) == set()
+    assert not (installed / download.STAGING).exists()
+
+
+@pytest.mark.parametrize("model", list(const.MODELS))
+async def test_update_keeps_the_chosen_model(hass, fake_model, model):
+    """Options écrites avant le choix de la version : même modèle, dans sa version la plus récente."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    entry = MockConfigEntry(domain=DOMAIN, options={"model": model, "threshold": 0.85})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    newest = const.MODELS[model]
+    assert entry.runtime_data.active == {"model": model, "version": newest["version"], "revision": newest["revision"]}
+
+
+async def test_withdrawn_version_falls_back_to_newest(hass, fake_model):
+    """Une version choisie puis retirée de l'intégration ne bloque rien."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    entry = MockConfigEntry(domain=DOMAIN, options={"model": "petit", "model_version": "0.1"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.active["version"] == const.MODELS["petit"]["version"]

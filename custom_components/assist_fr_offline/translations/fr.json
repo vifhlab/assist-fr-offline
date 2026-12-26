@@ -6,13 +6,15 @@
         "description": "Le modèle est téléchargé une fois depuis Hugging Face, puis tout fonctionne sans Internet.",
         "data": {
           "model": "Modèle",
+          "model_version": "Version du modèle",
           "threshold": "Confiance minimale pour agir",
           "confirm_sensitive": "Demander confirmation avant une action sensible",
           "hand_over": "Passer à Home Assistant les phrases non comprises",
           "log_missed": "Garder un journal des phrases ratées"
         },
         "data_description": {
-          "model": "Modèles en version {version}. Entre parenthèses, la mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
+          "model": "Entre parenthèses, la mémoire ajoutée à Home Assistant. Les modèles fp16 et int8 en prennent moins, mais calculent plus lentement.",
+          "model_version": "La {version} est la plus récente : en la gardant, tu recevras aussi les suivantes avec les mises à jour de l'intégration. Une version plus ancienne reste en place tant que tu n'en choisis pas une autre.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95.",
           "confirm_sensitive": "Alarme, serrures, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène : l'agent demande « tu confirmes ? » et attend un « oui ». L'action assist_fr_offline.process n'est pas concernée.",
           "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles que tu as ajoutées. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
@@ -30,13 +32,15 @@
         "description": "{link}Télécharger le journal des phrases ratées ({count}){end_link}\n\nLe lien est valable dix minutes. Le fichier contient des phrases dites ou écrites chez toi : relis-le avant de le partager.",
         "data": {
           "model": "Modèle",
+          "model_version": "Version du modèle",
           "threshold": "Confiance minimale pour agir",
           "confirm_sensitive": "Demander confirmation avant une action sensible",
           "hand_over": "Passer à Home Assistant les phrases non comprises",
           "log_missed": "Garder un journal des phrases ratées"
         },
         "data_description": {
-          "model": "Modèles en version {version}. Entre parenthèses, la mémoire ajoutée à Home Assistant. Les versions fp16 et int8 en prennent moins, mais calculent plus lentement.",
+          "model": "Entre parenthèses, la mémoire ajoutée à Home Assistant. Les modèles fp16 et int8 en prennent moins, mais calculent plus lentement.",
+          "model_version": "La {version} est la plus récente : en la gardant, tu recevras aussi les suivantes avec les mises à jour de l'intégration. Une version plus ancienne reste en place tant que tu n'en choisis pas une autre.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95.",
           "confirm_sensitive": "Alarme, serrures, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène : l'agent demande « tu confirmes ? » et attend un « oui ». L'action assist_fr_offline.process n'est pas concernée.",
           "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles que tu as ajoutées. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",

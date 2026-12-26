@@ -6,13 +6,15 @@
         "description": "The model is downloaded once from Hugging Face; after that everything runs without Internet access.",
         "data": {
           "model": "Model",
+          "model_version": "Model version",
           "threshold": "Minimum confidence to act",
           "confirm_sensitive": "Ask for confirmation before a sensitive action",
           "hand_over": "Hand phrases it did not understand to Home Assistant",
           "log_missed": "Keep a log of missed phrases"
         },
         "data_description": {
-          "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
+          "model": "In brackets, the memory added to Home Assistant. The fp16 and int8 models use less, but compute more slowly.",
+          "model_version": "{version} is the latest: keep it and you will also get the next ones with integration updates. An older version stays in place until you pick another one.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95.",
           "confirm_sensitive": "Alarm, locks, opening a gate or garage door, turning off a camera, siren: the agent asks and waits for “oui”. The assist_fr_offline.process action is not affected.",
           "hand_over": "When the integration does not understand, Home Assistant tries its own sentences, including the ones you added. It acts without asking for confirmation, so anything about the alarm, locks, doors, cameras or sirens is never handed over. The assist_fr_offline.process action is not affected.",
@@ -30,13 +32,15 @@
         "description": "{link}Download the log of missed phrases ({count}){end_link}\n\nThe link is valid for ten minutes. The file contains phrases spoken or typed in your home: read it before sharing it.",
         "data": {
           "model": "Model",
+          "model_version": "Model version",
           "threshold": "Minimum confidence to act",
           "confirm_sensitive": "Ask for confirmation before a sensitive action",
           "hand_over": "Hand phrases it did not understand to Home Assistant",
           "log_missed": "Keep a log of missed phrases"
         },
         "data_description": {
-          "model": "Models are version {version}. In brackets, the memory added to Home Assistant. The fp16 and int8 versions use less, but compute more slowly.",
+          "model": "In brackets, the memory added to Home Assistant. The fp16 and int8 models use less, but compute more slowly.",
+          "model_version": "{version} is the latest: keep it and you will also get the next ones with integration updates. An older version stays in place until you pick another one.",
           "threshold": "Below this threshold the command is not executed. Security actions (alarm, locks, gate) always require at least 0.95.",
           "confirm_sensitive": "Alarm, locks, opening a gate or garage door, turning off a camera, siren: the agent asks and waits for “oui”. The assist_fr_offline.process action is not affected.",
           "hand_over": "When the integration does not understand, Home Assistant tries its own sentences, including the ones you added. It acts without asking for confirmation, so anything about the alarm, locks, doors, cameras or sirens is never handed over. The assist_fr_offline.process action is not affected.",

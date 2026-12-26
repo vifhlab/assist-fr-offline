@@ -12,7 +12,7 @@ FILES = {"config.json": b'{"a": 1}', "tokenizer.json": b"{}", "model.safetensors
 def small_model(hass, monkeypatch, tmp_path):
     """Un faux modèle de trois petits fichiers, avec leurs vraies empreintes, dans un dossier de configuration jetable."""
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
-    spec = {"repo": "exemple/modele", "revision": "abc", "files": {n: hashlib.sha256(d).hexdigest() for n, d in FILES.items()}}
+    spec = {"version": "1.0", "repo": "exemple/modele", "revision": "abc", "files": {n: hashlib.sha256(d).hexdigest() for n, d in FILES.items()}}
     monkeypatch.setitem(const.MODELS, "essai", spec)
     return spec
 
@@ -75,7 +75,7 @@ async def test_download_keeps_subfolders(hass, aioclient_mock, monkeypatch, tmp_
     """Un fichier rangé dans un sous-dossier du dépôt (onnx/model_int8.onnx) garde ce rangement."""
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
     data = b"\x01" * 1000
-    spec = {"repo": "exemple/modele", "revision": "abc", "files": {"onnx/model_int8.onnx": hashlib.sha256(data).hexdigest()}}
+    spec = {"version": "1.0", "repo": "exemple/modele", "revision": "abc", "files": {"onnx/model_int8.onnx": hashlib.sha256(data).hexdigest()}}
     monkeypatch.setitem(const.MODELS, "essai-int8", spec)
     aioclient_mock.get(_url(spec, "onnx/model_int8.onnx"), content=data)
     directory = await download.async_ensure_model(hass, "essai-int8")

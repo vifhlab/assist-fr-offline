@@ -30,6 +30,7 @@ from .const import (
     CONF_HAND_OVER,
     CONF_LOG_MISSED,
     CONF_MODEL,
+    CONF_MODEL_VERSION,
     CONF_THRESHOLD,
     DEFAULT_CONFIRM,
     DEFAULT_HAND_OVER,
@@ -43,6 +44,7 @@ from .const import (
     SERVICE_MISSED,
     SERVICE_PROCESS,
     UNSET_LOG_MISSED,
+    model_spec,
 )
 from .assistant import async_add_assistant, async_remove_assistant
 from .core.brain import Brain
@@ -81,7 +83,7 @@ class Runtime:
     active: dict[str, str | None] | None = None  # modèle qui répond en ce moment, pour les diagnostics
     error: str | None = None
     cancel_retry: CALLBACK_TYPE | None = None
-    requested: str | None = None  # modèle en service ou en cours de chargement
+    requested: tuple[str, str] | None = None  # modèle et version en service ou en cours de chargement
     loading: asyncio.Task[None] | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     io: HassIO = field(init=False)
@@ -111,17 +113,22 @@ class Runtime:
     def model(self) -> str:
         return self.entry.options.get(CONF_MODEL, self.entry.data.get(CONF_MODEL, DEFAULT_MODEL))
 
+    @property
+    def model_version(self) -> str:
+        """La version choisie, ou la plus récente : une mise à jour de l'intégration garde donc le modèle choisi."""
+        return model_spec(self.model, self.entry.options.get(CONF_MODEL_VERSION))["version"]
+
     @callback
     def async_start_load(self) -> None:
         """Lance le chargement du modèle choisi en tâche de fond, à la place de celui en cours s'il y en a un."""
         self.stop()
         if self.loading is not None:
             self.loading.cancel()
-        self.requested = self.model
-        self.loading = self.entry.async_create_background_task(self.hass, self._async_load(self.requested), f"{DOMAIN}_load")
+        self.requested = (self.model, self.model_version)
+        self.loading = self.entry.async_create_background_task(self.hass, self._async_load(*self.requested), f"{DOMAIN}_load")
 
-    async def _async_load(self, model: str) -> None:
-        """Télécharge le modèle s'il manque, le vérifie, le met en service, puis efface les autres versions.
+    async def _async_load(self, model: str, version: str) -> None:
+        """Télécharge le modèle s'il manque, le vérifie, le met en service, puis efface les autres modèles.
 
         En attendant, l'agent répond avec le modèle déjà en service, ou avec un modèle déjà présent et encore accepté.
         Un téléchargement raté est retenté toutes les heures, sans recharger l'intégration.
@@ -129,10 +136,10 @@ class Runtime:
         async with self.lock:  # un chargement annulé finit d'abord de ranger ses fichiers
             try:
                 on_previous = self._async_use_previous if self.brain is None else None
-                directory = await async_ensure_model(self.hass, model, on_previous)
-                await self._async_use(directory, MODELS[model])
+                directory = await async_ensure_model(self.hass, model, on_previous, version)
+                await self._async_use(directory, model_spec(model, version))
             except (ModelError, OSError, ValueError, KeyError) as err:
-                self._report(err, model)
+                self._report(err, model, version)
                 # Une empreinte fausse ou un disque plein ne s'arrangent pas seuls : pas de nouvel essai, pour ne pas
                 # retélécharger des centaines de Mo toutes les heures.
                 if isinstance(err, DownloadError):
@@ -175,7 +182,7 @@ class Runtime:
         weights = next(name for name in spec["files"] if name.endswith((".safetensors", ".onnx")))
         classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
         self.brain = Brain(classifier)
-        self.active = {"model": directory.name, "version": spec["version"], "revision": spec.get("revision")}
+        self.active = {"model": directory.name, "version": spec["version"], "revision": spec["revision"]}
         self.async_show_model(f"Modèle actif : {MODELS[directory.name]['name']} (version {spec['version']})")
         _LOGGER.info("Modèle « %s » chargé (%d intentions)", directory.name, len(classifier.labels))
 
@@ -188,7 +195,7 @@ class Runtime:
             return
         _LOGGER.info("Le modèle précédent reste en service pendant le téléchargement du nouveau")
 
-    def _report(self, err: Exception, model: str) -> None:
+    def _report(self, err: Exception, model: str, version: str) -> None:
         """Signale l'échec : simple avertissement si le modèle précédent répond encore, erreur sinon."""
         repeated = self.error == str(err)  # une panne qui dure n'est écrite qu'une fois dans le journal
         self.error = str(err)
@@ -206,7 +213,7 @@ class Runtime:
             translation_placeholders={
                 "error": str(err),
                 "folder": str(model_dir(self.hass, model)),
-                "files": ", ".join(MODELS[model]["files"]),
+                "files": ", ".join(model_spec(model, version)["files"]),
             },
         )
 
@@ -302,7 +309,7 @@ async def _async_options_updated(hass: HomeAssistant, entry: AssistFrConfigEntry
     Les autres réglages sont relus à chaque phrase, il n'y a rien à faire pour eux.
     """
     runtime = entry.runtime_data
-    if runtime.model != runtime.requested:
+    if (runtime.model, runtime.model_version) != runtime.requested:
         runtime.async_start_load()
 
 

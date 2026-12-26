@@ -11,7 +11,7 @@
 
 D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Un grand modèle de langage (LLM) s'en sort mieux, mais il demande une machine puissante ou un service en ligne.
 
-Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon la version. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
+Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
 
 L'intégration lit une phrase, reconnaît la demande, trouve les appareils concernés et agit. Tout se passe sur la machine de Home Assistant, sur un simple processeur.
 
@@ -30,7 +30,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.6. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.6.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -96,11 +96,12 @@ L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.
 
 [![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
-Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Cinq réglages :
+Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Six réglages :
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
 | Modèle | Complet fp32 | Complet ou Petit, chacun en fp32 (précision complète), fp16 ou int8 (allégés) : voir [Le modèle](#le-modèle) |
+| Version du modèle | 1.1 | La plus récente, ou une plus ancienne (1.0) : voir [Le modèle](#le-modèle) |
 | Confiance minimale pour agir | 0,85 | En dessous, aucune action n'est exécutée |
 | Demander confirmation avant une action sensible | Activé | L'agent demande « J'ouvre le portail : tu confirmes ? » et attend un « oui » (voir [Sécurité](#sécurité)) |
 | Passer à Home Assistant les phrases non comprises | Désactivé | Home Assistant essaie à son tour ce que l'intégration n'a pas compris (voir [Les façons de l'utiliser](#les-façons-de-lutiliser)) |
@@ -154,25 +155,27 @@ Dans Assist, une automatisation déclenchée par une phrase passe toujours avant
 
 Au premier démarrage, l'intégration télécharge le modèle depuis Hugging Face (une seule fois), vérifie l'empreinte SHA-256 de chaque fichier, puis n'a plus besoin d'Internet. Les empreintes sont revérifiées à chaque démarrage.
 
-Quand une nouvelle version de l'intégration apporte un nouveau modèle, elle le télécharge au redémarrage. Le modèle précédent continue de répondre en attendant, y compris si le téléchargement échoue, sauf s'il ne convient plus à la nouvelle version. Un téléchargement raté est retenté toutes les heures.
+Quand une mise à jour de l'intégration apporte une nouvelle version des modèles, elle télécharge celle du modèle choisi (Complet int8 reste Complet int8) au redémarrage. La version précédente continue de répondre en attendant, y compris si le téléchargement échoue, sauf si elle ne convient plus à la nouvelle intégration. Un téléchargement raté est retenté toutes les heures.
 
-Pour changer de version (de Complet à Petit, par exemple), ouvrir les options de l'intégration : pas besoin de redémarrer. L'ancienne version répond jusqu'à ce que la nouvelle soit téléchargée, vérifiée et chargée, puis elle est effacée du disque. Revenir en arrière demande donc de la retélécharger. Pendant le passage de l'une à l'autre, les deux sont brièvement en mémoire.
+Pour changer de modèle (de Complet à Petit, par exemple) ou de version, ouvrir les options de l'intégration : pas besoin de redémarrer. L'ancien modèle répond jusqu'à ce que le nouveau soit téléchargé, vérifié et chargé, puis il est effacé du disque. Revenir en arrière demande donc de la retélécharger. Pendant le passage de l'une à l'autre, les deux sont brièvement en mémoire.
+
+**Version du modèle** : la 1.1 est proposée par défaut, et la 1.0 reste disponible, à l'installation comme dans les options. En gardant la plus récente, on reçoit aussi les suivantes avec les mises à jour. Une version plus ancienne choisie exprès reste en place, même après un redémarrage ou une mise à jour, jusqu'à ce qu'on en choisisse une autre. La 1.1 comprend mieux « monte la lampe de 10 % » (la 1.0 la réglait à 10 %), les alarmes qui portent un nom et les demandes sur le temps restant d'un minuteur, qu'elle laisse de côté au lieu de donner la météo.
 
 Le modèle est rangé dans le cache de Home Assistant (`.cache/assist_fr_offline/` dans le dossier de configuration), donc hors des sauvegardes : il est retéléchargé après une restauration. Jusqu'à Home Assistant 2026.2, ce dossier fait partie des sauvegardes, qui grossissent de la taille du modèle.
 
-La carte « Informations sur le service », sur la page de l'intégration, montre le modèle qui répond en ce moment et sa version, par exemple « Modèle actif : Complet fp32 (version 1.0) », puis la version de l'intégration. Pendant un changement de version, elle garde l'ancien jusqu'à ce que le nouveau soit en service. Tant qu'aucun modèle ne répond, elle n'indique que l'auteur et la version de l'intégration.
+La carte « Informations sur le service », sur la page de l'intégration, montre le modèle qui répond en ce moment et sa version, par exemple « Modèle actif : Complet fp32 (version 1.1) », puis la version de l'intégration. Pendant un changement, elle garde l'ancien jusqu'à ce que le nouveau soit en service. Tant qu'aucun modèle ne répond, elle n'indique que l'auteur et la version de l'intégration.
 
-En cas de problème, « Télécharger les diagnostics », sur cette même carte, donne un fichier à joindre au ticket : versions, modèle choisi, modèle qui répond, seuil, réglages de la confirmation, du passage à Home Assistant et du journal, nombre de phrases ratées et dernière erreur de chargement. L'intégration n'y met ni phrase, ni nom d'appareil. Home Assistant y ajoute ses propres informations, dont le fuseau horaire et la liste des intégrations personnalisées installées.
+En cas de problème, « Télécharger les diagnostics », sur cette même carte, donne un fichier à joindre au ticket : versions, modèle choisi et sa version, modèle qui répond, seuil, réglages de la confirmation, du passage à Home Assistant et du journal, nombre de phrases ratées et dernière erreur de chargement. L'intégration n'y met ni phrase, ni nom d'appareil. Home Assistant y ajoute ses propres informations, dont le fuseau horaire et la liste des intégrations personnalisées installées.
 
-### Quelle version choisir
+### Quel modèle choisir
 
 - **PC ou mini-PC avec de la mémoire libre** : Complet fp32, le réglage par défaut.
 - **Raspberry Pi ou mémoire limitée** : Complet int8. Presque autant de réponses justes, pour environ quatre fois moins de mémoire.
-- **Mémoire très limitée** : Petit int8, le plus léger. Il se trompe un peu plus souvent avec une confiance élevée (30 phrases sur 5 022 classées à tort dans une action, contre 23 pour les deux versions ci-dessus).
+- **Mémoire très limitée** : Petit int8, le plus léger. Il se trompe un peu plus souvent avec une confiance élevée (en version 1.1, 26 phrases sur 5 163 classées à tort dans une action, contre 20 pour Complet fp32 et 19 pour Complet int8).
 
-Les six versions :
+Les six modèles :
 
-| Version | Téléchargement | Mémoire ajoutée | Pour qui |
+| Modèle | Téléchargement | Mémoire ajoutée | Pour qui |
 | --- | --- | --- | --- |
 | [Complet fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 273 Mo | 385 Mo | PC, mini-PC (par défaut) |
 | [Complet fp16](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 136 Mo | 165 Mo | Mêmes réponses, moins de mémoire, plus lent |
@@ -185,7 +188,7 @@ La mémoire est celle que le chargement du modèle ajoute à Home Assistant, mes
 
 Sur un Raspberry Pi 4, une version int8 devrait répondre en 0,1 à 0,2 seconde par phrase. C'est une estimation faite sur processeur émulé, pas encore mesurée sur un vrai Pi.
 
-**Sans Internet** : copier les fichiers du modèle depuis son dépôt dans `.cache/assist_fr_offline/<modèle>/` (`complet`, `complet-fp16`, `complet-int8`, `petit`, `petit-fp16` ou `petit-int8`), en gardant le rangement du dépôt, puis recharger l'intégration. Il faut `config.json`, `tokenizer.json` et le fichier de poids : `model.safetensors` pour fp32, `onnx/model_fp16.onnx` pour fp16, `onnx/model_int8.onnx` pour int8. Les fichiers sont acceptés si leurs empreintes sont les bonnes.
+**Sans Internet** : copier les fichiers du modèle, dans la version choisie, depuis son dépôt dans `.cache/assist_fr_offline/<modèle>/` (`complet`, `complet-fp16`, `complet-int8`, `petit`, `petit-fp16` ou `petit-int8`), en gardant le rangement du dépôt, puis recharger l'intégration. Il faut `config.json`, `tokenizer.json` et le fichier de poids : `model.safetensors` pour fp32, `onnx/model_fp16.onnx` pour fp16, `onnx/model_int8.onnx` pour int8. Les fichiers sont acceptés si leurs empreintes sont les bonnes.
 
 ## L'action `assist_fr_offline.process`
 
@@ -252,7 +255,7 @@ Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont da
 - une question n'exécute jamais rien ;
 - seules les entités exposées à Assist sont concernées.
 
-Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. À l'inverse, « désarme l'alarme jardin », sans « du », peut ne pas être comprise : rien n'est fait. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
+Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : un verbe comme « désactive » ou « arrête » suivi d'un mot inattendu (« désactive cambriolage ») peut être pris pour un ordre à l'alarme. L'intégration n'agit que si l'alarme est nommée : ici, elle ne fait rien. Avec la version 1.0 du modèle, une phrase qui lance un mode « vacances » en parlant de sécurité peut aussi être prise pour un armement de l'alarme. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
 
 La confirmation ne vaut que pour l'agent de conversation. Dans une automatisation, voir [Les façons de l'utiliser](#les-façons-de-lutiliser).
 
@@ -293,7 +296,7 @@ Pour proposer une modification ou signaler un problème, voir [CONTRIBUTING.md](
 
 ### Comment le calcul est fait
 
-Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour les versions fp32, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
+Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour les versions fp32, il part des poids en précision complète ; sur les 5 163 phrases de test de la version 1.1, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes phrases, 5 082 réponses justes pour le modèle complet (5 079 avec ONNX Runtime sur le même fichier, 5 085 en précision complète) et 5 067 pour le petit (5 068 et 5 076).
 
 ### Organisation du code
 
