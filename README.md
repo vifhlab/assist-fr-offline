@@ -11,7 +11,7 @@
 
 D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Un grand modèle de langage (LLM) s'en sort mieux, mais il demande une machine puissante ou un service en ligne.
 
-Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon la version. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
+Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
 
 L'intégration lit une phrase, reconnaît la demande, trouve les appareils concernés et agit. Tout se passe sur la machine de Home Assistant, sur un simple processeur.
 
@@ -30,7 +30,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.5.6. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.6.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -96,7 +96,7 @@ L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.
 
 [![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
-Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Cinq réglages :
+Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Six réglages :
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
@@ -255,7 +255,7 @@ Le classifieur se trompe parfois, y compris avec assurance (les chiffres sont da
 - une question n'exécute jamais rien ;
 - seules les entités exposées à Assist sont concernées.
 
-Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : une phrase qui lance un mode « vacances » en parlant de sécurité peut être prise pour un armement de l'alarme. À l'inverse, « désarme l'alarme jardin », sans « du », peut ne pas être comprise : rien n'est fait. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
+Ces garde-fous réduisent le risque, ils ne le suppriment pas. Défaut connu : un verbe comme « désactive » ou « arrête » suivi d'un mot inattendu (« désactive cambriolage ») peut être pris pour un ordre à l'alarme. L'intégration n'agit que si l'alarme est nommée : ici, elle ne fait rien. Avec la version 1.0 du modèle, une phrase qui lance un mode « vacances » en parlant de sécurité peut aussi être prise pour un armement de l'alarme. Le plus sûr est de ne pas exposer à Assist ce qui ne doit pas pouvoir être commandé par une simple phrase, ou de garder un code sur l'alarme.
 
 La confirmation ne vaut que pour l'agent de conversation. Dans une automatisation, voir [Les façons de l'utiliser](#les-façons-de-lutiliser).
 
@@ -296,7 +296,7 @@ Pour proposer une modification ou signaler un problème, voir [CONTRIBUTING.md](
 
 ### Comment le calcul est fait
 
-Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour les versions fp32, il part des poids en précision complète ; sur 5 250 phrases de test, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes 5 250 phrases, 5 145 réponses justes pour le modèle complet (5 144 avec ONNX Runtime sur le même fichier, 5 154 en précision complète) et 5 150 pour le petit (5 151 et 5 157).
+Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant OS. Pour les versions fp32, il part des poids en précision complète ; sur les 5 163 phrases de test de la version 1.1, il donne exactement les mêmes réponses que le modèle ONNX de référence. Pour les versions fp16, l'intégration lit les poids en demi-précision dans le fichier ONNX publié et fait le même calcul. Pour les versions int8, elle lit directement le fichier ONNX publié et refait le calcul de la quantification dynamique : sur les mêmes phrases, 5 082 réponses justes pour le modèle complet (5 079 avec ONNX Runtime sur le même fichier, 5 085 en précision complète) et 5 067 pour le petit (5 068 et 5 076).
 
 ### Organisation du code
 

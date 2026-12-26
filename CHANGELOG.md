@@ -4,7 +4,9 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
-## [0.6.0-beta.1] - 2026-12-26
+## [0.6.0] - 2026-12-26
+
+Essayée d'abord en version bêta, 0.6.0-beta.1.
 
 ### Modifié
 
@@ -210,8 +212,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0-beta.1...beta
-[0.6.0-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...0.6.0-beta.1
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...0.6.0
 [0.5.6]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...0.5.6
 [0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5
 [0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4
