@@ -5,9 +5,13 @@
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vifhlab)
 
-> **In English:** a Home Assistant custom integration that understands written commands in **French** and controls your home fully offline, without a large language model. A small intent classifier, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
+> **In English:** a Home Assistant custom integration that understands written commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
-**Commander Home Assistant en français, sans Internet et sans grand modèle de langage.**
+**Commander Home Assistant en français, sans Internet, grâce à un mini modèle d'IA.**
+
+D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Un grand modèle de langage (LLM) s'en sort mieux, mais il demande une machine puissante ou un service en ligne.
+
+Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon la version. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
 
 L'intégration lit une phrase, reconnaît la demande, trouve les appareils concernés et agit. Tout se passe sur la machine de Home Assistant, sur un simple processeur.
 
