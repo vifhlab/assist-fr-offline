@@ -4,6 +4,13 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.6.3-beta.2] - 2026-12-30
+
+### Corrigé
+
+- « Tout est fermé ? » et « qu'est-ce qui est ouvert ? » ne regardaient que les volets et les lampes : la réponse pouvait être « Oui, tout est éteint ou fermé. » avec une porte ouverte. Les portes, fenêtres et autres ouvertures exposées à Assist comptent maintenant, dans toute la maison ou dans la pièce dite, et les lampes n'y sont plus citées. Un capteur qui ne répond pas est nommé.
+- « Tout est verrouillé ? » et « tout est fermé à clé ? » se lisent sur les serrures.
+
 ## [0.6.3-beta.1] - 2026-12-30
 
 ### Corrigé
@@ -255,7 +262,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3-beta.1...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3-beta.2...HEAD
+[0.6.3-beta.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3-beta.1...0.6.3-beta.2
 [0.6.3-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.2...0.6.3-beta.1
 [0.6.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.1...0.6.2
 [0.6.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...0.6.1

@@ -190,3 +190,54 @@ async def test_an_engine_that_cannot_load_is_reported(hass, fake_model, monkeypa
     assert entry.runtime_data.error == "processeur non pris en charge"
     assert entry.runtime_data.cancel_retry is None  # rien à retélécharger
     assert (DOMAIN, "model_unavailable") in ir.async_get(hass).issues
+
+
+# --- « tout est fermé ? », sans dire quoi ---
+
+
+def closed_house(**changes):
+    """Tout est fermé et éteint, sauf ce que `changes` dit."""
+    kinds = {"porte": "door", "fenetre": "window", "trappe": "opening", "garage": "garage_door"}
+    house = [(ent(f"binary_sensor.essai_{k}", f"Capteur {k}", "salon", device_class=dc), changes.get(k, "off")) for k, dc in kinds.items()]
+    return [*house, (ent("cover.essai_v", "Volet A", "salon"), changes.get("volet", "closed")),
+            (ent("cover.essai_p", "Portail A", device_class="gate"), changes.get("portail", "closed")),
+            (ent("lock.essai_s", "Serrure A", "salon"), changes.get("serrure", "locked")), light(1, "Lampe A", "salon", changes.get("lampe", "off"))]
+
+
+@pytest.mark.parametrize("text", ["tout est fermé ?", "est-ce que tout est fermé ?", "tout est bien fermé à la maison ?"])
+@pytest.mark.parametrize(("thing", "state", "name"), [
+    ("porte", "on", "Capteur porte"), ("fenetre", "on", "Capteur fenetre"), ("trappe", "on", "Capteur trappe"),
+    ("garage", "on", "Capteur garage"), ("volet", "open", "Volet A"), ("portail", "open", "Portail A")])
+def test_all_closed_counts_every_opening(text, thing, state, name) -> None:
+    assert ask(text, "list_off", house=closed_house())["reply"] == "Oui, tout est fermé."
+    assert ask(text, "list_off", house=closed_house(lampe="on"))["reply"] == "Oui, tout est fermé."  # une lampe ne se ferme pas
+    house = closed_house(**{thing: state})
+    assert ask(text, "list_off", house=house)["reply"] == f"Non, encore ouvert : {name}"
+    assert ask("qu'est-ce qui est ouvert ?", "list_on", house=house)["reply"] == name
+
+
+def test_all_closed_keeps_to_what_is_asked() -> None:
+    house = closed_house(lampe="on", porte="on")
+    assert ask("tout est éteint ?", "list_off", house=house)["reply"] == "Non, encore allumé ou ouvert : Lampe A"
+    both = ask("tout est éteint et fermé ?", "list_off", house=house)["reply"]
+    assert "Lampe A" in both and "Capteur porte" in both
+    assert ask("tout est fermé dans la chambre ?", "list_off", house=house)["reply"] == "Je n'ai trouvé ni porte ni fenêtre ni volet."
+    house.append(window("Fenêtre B", "chambre", "off"))
+    assert ask("tout est fermé dans la chambre ?", "list_off", house=house)["reply"] == "Oui, tout est fermé."
+    assert ask("tout est fermé dans le salon ?", "list_off", house=house)["reply"] == "Non, encore ouvert : Capteur porte"
+    assert ask("tout est fermé dans la véranda ?", "list_off", house=house)["reply"] == "Je n'ai pas trouvé « véranda »."
+    for text in ("il reste quelque chose d'ouvert ?", "qu'est-ce qui est resté ouvert ?", "il y a un truc d'ouvert à la maison ?"):
+        assert ask(text, "list_on", house=house)["reply"] == "Capteur porte"
+
+
+def test_all_closed_says_what_does_not_answer_either() -> None:
+    reply = ask("tout est fermé ?", "list_off", house=closed_house(fenetre="unavailable"))["reply"]
+    assert reply == "Rien d'ouvert parmi ceux qui répondent. Indisponible : Capteur fenetre"
+    assert ask("tout est fermé ?", "list_off", house=[light(1, "Lampe A")])["reply"] == "Je n'ai trouvé ni porte ni fenêtre ni volet."
+
+
+@pytest.mark.parametrize(("text", "yes"), [("tout est verrouillé ?", "Oui, tout est verrouillé."), ("tout est fermé à clé ?", "Oui, tout est fermé.")])
+def test_all_locked_is_about_locks(text, yes) -> None:
+    assert ask(text, "list_off", house=closed_house(lampe="on"))["reply"] == yes
+    assert ask(text, "list_off", house=closed_house(serrure="unlocked"))["reply"].endswith(": Serrure A")
+    assert ask(text, "query_security", house=closed_house(serrure="unlocked"))["reply"] == "Serrure A : déverrouillée"

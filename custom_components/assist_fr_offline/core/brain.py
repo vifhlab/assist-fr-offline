@@ -444,9 +444,16 @@ class Brain:
                       "data": {"percentage": speeds[e["entity_id"]]} if intent == "set_fan_speed" else data} for e in ents]
             return finish(out, calls, ents, missing, reg, states)
         asks_list = any(w in tokens(text) for w in ("quel", "quels", "quelle", "quelles", "liste", "lesquels", "lesquelles", "donne", "combien"))
-        openings = R.list_openings(text, intent == "list_on", asks_list, reg, states) if intent in ("list_on", "list_off") else None
         r = resolve(text, intent, reg, states)
         ents = [e for e in reg["entities"] if e["entity_id"] in r["entities"]]
+        openings, only_open = None, False
+        if intent in ("list_on", "list_off"):
+            unnamed = not r["types"] and not r["by_name"]  # « tout est fermé ? » : ni type ni appareil
+            asked = f"{text} serrure" if unnamed and R.asks_locked(text) else text
+            openings = R.list_openings(asked, intent == "list_on", asks_list, reg, states)
+            if unnamed and not openings and R.asks_open(text):
+                only_open = not R.asks_lit(text)
+                ents = [e for e in ents if not only_open or e["domain"] == "cover"] + R.open_sensors(text, r["areas"], reg, states)
         out["entities"] = [e["entity_id"] for e in ents]
 
         def label(e):
@@ -460,6 +467,9 @@ class Brain:
             out.update(handled=True, entities=[], reply=not_found([as_written(noun, text)]))
             return out
         if not ents:
+            if only_open:
+                out.update(handled=True, reply=R.not_found(["porte", "fenêtre", "volet"]))
+                return out
             if r["areas"] and r["types"]:
                 area = r["floor"] or next(a["name"] for a in reg["areas"] if a["id"] == r["areas"][0])
                 out.update(handled=True, reply=f"Aucun appareil de ce type dans {area}.")
@@ -496,14 +506,20 @@ class Brain:
             if missing:
                 out.update(handled=True, entities=[], reply=not_found(missing))
                 return out
+            lit, off = ("ouvert", "fermé") if only_open else ("allumé ou ouvert", "éteint ou fermé")
             if want_on or asks_list:
-                kind = "allumé ou ouvert" if want_on else "éteint ou fermé"
+                kind = lit if want_on else off
                 reply = ", ".join(e["name"] for e in sel) if sel else f"Aucun appareil {kind}."
                 if asks_list and "combien" in t.split():
                     reply = f"{len(sel)} : " + reply if sel else reply
             else:  # « tout est éteint ? » : répondre par ce qui reste allumé
                 still = [e for e in ents if e not in sel and states.get(e["entity_id"], {}).get("state") not in ("unavailable", "unknown", None)]
-                reply = "Oui, tout est éteint ou fermé." if not still else "Non, encore allumé ou ouvert : " + ", ".join(e["name"] for e in still)
+                reply = f"Oui, tout est {off}." if not still else f"Non, encore {lit} : " + ", ".join(e["name"] for e in still)
+            if only_open and (dead := [e["name"] for e in ents if not R.alive(states, e)]):
+                reply = "Rien d'ouvert parmi ceux qui répondent." if reply.startswith("Oui") else reply
+                reply = f"{reply.rstrip('.')}. Indisponible{'s' * (len(dead) > 1)} : {', '.join(dead)}"
+            if only_open:  # « tout est fermé dans la véranda ? »
+                reply = with_lost(text, intent, reply, reg)
             if openings:  # « les volets et les fenêtres »
                 reply = f"{reply.rstrip('.')}. {openings}"
             out.update(handled=True, reply=reply)

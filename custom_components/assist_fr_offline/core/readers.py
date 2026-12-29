@@ -374,6 +374,9 @@ def security_parts(text, reg):
 
 
 def query_security(text, reg, states):
+    toks = tokens(text)
+    if asks_locked(text) and not things_asked(toks) and not any(t.startswith("alarm") for t in toks):
+        text += " serrure"  # « tout est verrouillé ? »
     replies, missing, seen = [], [], set()
     for part, place in security_parts(text, reg):
         found = place and security_devices(f"{part} {place}", reg, states) or security_devices(part, reg, states)
@@ -519,6 +522,35 @@ def list_openings(text, want_on, asks_list, reg, states):
     if missing:
         reply = f"{reply.rstrip('.')}. {not_found(missing)}"
     return reply
+
+
+OPEN_WORDS = set("ouvert ouverte ouverts ouvertes ferme fermee fermes fermees".split())
+OPENING_DC = {"door", "window", "opening", "garage_door"}
+
+
+def asks_locked(text):
+    """« Tout est verrouillé ? », « tout est fermé à clé ? » : une question sur les serrures, même sans les nommer."""
+    return "verrouill" in norm(text) or bool({"cle", "clef"} & set(tokens(text)))
+
+
+def asks_open(text):
+    """Vrai si la question porte sur ce qui est ouvert ou fermé."""
+    return bool(OPEN_WORDS & set(tokens(text)))
+
+
+def asks_lit(text):
+    """Vrai si la question porte aussi sur ce qui est allumé ou éteint."""
+    return any(t.startswith(("allum", "etein")) for t in tokens(text))
+
+
+def open_sensors(text, area_ids, reg, states):
+    """Les capteurs de porte, de fenêtre et d'ouverture, dans les pièces dites s'il y en a."""
+    found = [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
+             and states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") in OPENING_DC]
+    if not area_ids:
+        return found
+    place = set(place_words(tokens(text), reg))  # rangé dans la pièce, ou nommé d'après elle
+    return [e for e in found if e.get("area") in area_ids or (place & ent_tokens(reg, e, states, False))]
 
 
 def noun_asked(text, common):
