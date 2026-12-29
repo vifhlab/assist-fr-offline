@@ -5,24 +5,26 @@
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vifhlab)
 
-> **In English:** a Home Assistant custom integration that understands written commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
+**Commander Home Assistant en français, à la voix ou à l'écrit, sans Internet, grâce à un mini modèle d'IA.**
 
-**Commander Home Assistant en français, sans Internet, grâce à un mini modèle d'IA.**
+![Deux conversations dans Assist. À gauche : « il fait trop sombre dans le salon » allume la lampe, « monte le chauffage » règle le thermostat sur 21 °C, le pain est ajouté à la liste de courses, la fenêtre ouverte est nommée. À droite : l'agent demande confirmation avant d'ouvrir le portail et de déverrouiller la porte d'entrée.](docs/exemples.png)
 
-D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Un grand modèle de langage (LLM) s'en sort mieux, mais il demande une machine puissante ou un service en ligne.
+*Captures de Home Assistant, dans une maison fictive.*
 
-Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
+**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)**, sans rien installer : l'intégration y répond et agit dans une maison fictive, et les phrases ne sont pas envoyées.
 
-L'intégration lit une phrase, reconnaît la demande, trouve les appareils concernés et agit. Tout se passe sur la machine de Home Assistant, sur un simple processeur.
+- **Des phrases de tous les jours** : lampes, volets, chauffage, listes, météo, présence, et bien plus de façons de les dire qu'avec Assist d'origine.
+- **Les phrases sont comprises à la maison** : ni cloud, ni compte, ni abonnement. Internet ne sert qu'à télécharger le modèle.
+- **Pas besoin de carte graphique** : un simple processeur suffit, avec des versions légères prévues pour le Raspberry Pi.
+- **Des garde-fous** : confirmation avant d'ouvrir un portail ou de couper une alarme, et une question plutôt qu'une action quand un appareil est introuvable.
 
-| Phrase | Ce qui se passe |
-| --- | --- |
-| « ferme les volets de la chambre » | Les volets se ferment |
-| « il fait combien dans le bureau ? » | La température est donnée en réponse |
-| « ajoute du pain à la liste de courses » | Le pain est ajouté à la liste |
-| « mets un minuteur de dix minutes » | Pas compris : les minuteurs sont hors du champ |
+### Pourquoi elle existe
 
-**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : l'intégration y répond et agit dans une maison fictive, sans rien piloter pour de vrai et sans envoyer les phrases.
+D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Les grandes IA généralistes, comme ChatGPT, s'en sortent mieux, mais elles demandent un service en ligne ou une machine puissante.
+
+Assist FR hors ligne se place entre les deux, avec une petite IA entraînée uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne sort pas non plus de la maison.
+
+> **In English:** a Home Assistant custom integration that understands typed or transcribed voice commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
 Elle ajoute trois choses à Home Assistant :
 
@@ -30,7 +32,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.6.1. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.6.2. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -69,19 +71,21 @@ Il faut Home Assistant 2025.12 ou plus récent.
 
 ### Par le Marketplace (Home Assistant 2026.11 ou plus récent)
 
+1. Ouvrir Paramètres > Marketplace.
+2. Chercher « Assist FR hors ligne ».
+3. L'installer, puis redémarrer Home Assistant.
+
+Ce bouton ouvre directement sa page dans le Marketplace de votre Home Assistant :
+
 [![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
-
-Ce bouton ouvre le dépôt dans le Marketplace de votre Home Assistant. Sinon :
-
-1. Paramètres > Marketplace > menu ⋮ > Dépôts personnalisés.
-2. Ajouter `https://github.com/vifhlab/assist-fr-offline`, type « Intégration ».
-3. Installer « Assist FR hors ligne ».
 
 ### Par HACS (Home Assistant 2025.12 à 2026.10)
 
-[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
+Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Y chercher « Assist FR hors ligne », l'installer, puis redémarrer Home Assistant.
 
-Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Ce bouton y ouvre le dépôt. Sinon : HACS > menu ⋮ > Dépôts personnalisés, ajouter la même adresse, type « Intégration », puis installer « Assist FR hors ligne » et redémarrer Home Assistant.
+Ce bouton ouvre directement sa page dans HACS :
+
+[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
 
 L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.2, elle n'a pas d'icône.
 
@@ -108,6 +112,12 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 | Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
 Ces réglages se changent ensuite dans les options de l'intégration.
+
+<img src="docs/reglages.png" alt="Options de l'intégration : choix parmi six modèles avec la mémoire de chacun, version du modèle, confiance minimale pour agir." width="380">
+
+Une fois ajoutée, sa page dans Home Assistant montre le modèle en service :
+
+<img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : version 0.6.2, modèle actif Complet int8, version 1.1." width="600">
 
 L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 
@@ -315,4 +325,4 @@ Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
 
 Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
 
-On peut aussi aider sans rien donner, en laissant Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
+On peut aussi aider sans rien donner. Une étoile sur [le dépôt GitHub](https://github.com/vifhlab/assist-fr-offline) aide les autres à trouver l'intégration : le Marketplace tient compte de leur nombre pour classer ses résultats. Autre moyen, laisser Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
