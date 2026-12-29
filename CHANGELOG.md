@@ -4,6 +4,17 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Corrigé
+
+- Au niveau de journalisation `debug`, le code d'une alarme ou d'une serrure dit dans la phrase était écrit en clair dans le journal de Home Assistant. Seuls l'intention, la confiance, les actions et leurs entités y sont maintenant écrits.
+- Deux phrases reçues au même instant pouvaient fausser le résultat l'une de l'autre avec les modèles int8 et fp16. Elles sont maintenant calculées l'une après l'autre.
+- Le moteur de calcul est chargé sans bloquer Home Assistant au démarrage.
+- Le journal des phrases ratées est effacé en premier quand l'intégration est supprimée.
+
+### Modifié
+
+- Quand l'intégration est supprimée, l'assistant vocal qu'elle a créé reste dans la liste et répond avec l'agent de Home Assistant. Il peut être supprimé dans Paramètres > Assistants vocaux.
+
 ## [0.6.0] - 2026-12-26
 
 Essayée d'abord en version bêta, 0.6.0-beta.1.

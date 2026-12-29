@@ -1,4 +1,4 @@
-"""Ajoute « Assist FR hors ligne » à la liste des assistants vocaux, une seule fois, et l'en retire avec l'intégration."""
+"""Ajoute « Assist FR hors ligne » à la liste des assistants vocaux, une seule fois."""
 from __future__ import annotations
 
 import logging
@@ -7,7 +7,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.collection import CollectionError
 
 from .const import DATA_ASSISTANT, DOMAIN
 
@@ -46,7 +45,10 @@ async def async_add_assistant(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_remove_assistant(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Retire l'assistant créé par l'intégration, s'il répond encore avec elle : sans son agent, il ne marcherait plus."""
+    """Rend l'assistant créé à l'agent de Home Assistant, s'il répond encore avec l'intégration : sans agent, il ne marcherait plus.
+
+    Il reste dans la liste : Home Assistant n'offre pas aux intégrations de moyen public de supprimer un assistant.
+    """
     if not (created := entry.data.get(DATA_ASSISTANT)) or "assist_pipeline" not in hass.config.components:
         return
     from homeassistant.components import assist_pipeline, conversation  # noqa: PLC0415
@@ -55,8 +57,4 @@ async def async_remove_assistant(hass: HomeAssistant, entry: ConfigEntry) -> Non
     pipeline = next((p for p in assist_pipeline.async_get_pipelines(hass) if p.id == created), None)
     if pipeline is None or pipeline.conversation_engine != agent:
         return
-    try:
-        await hass.data[assist_pipeline.DOMAIN].pipeline_store.async_delete_item(created)
-    except CollectionError:
-        # L'assistant préféré ne peut pas être supprimé : il repasse à l'agent de Home Assistant
-        await assist_pipeline.async_update_pipeline(hass, pipeline, conversation_engine=conversation.HOME_ASSISTANT_AGENT)
+    await assist_pipeline.async_update_pipeline(hass, pipeline, conversation_engine=conversation.HOME_ASSISTANT_AGENT)

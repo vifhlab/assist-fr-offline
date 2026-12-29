@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import struct
+import threading
 
 import numpy as np
 
@@ -147,6 +148,10 @@ class NumpyModel:
 class NumpyClassifier:
     """Découpage du texte + réseau : rend les trois intentions les plus probables."""
 
+    # Un calcul à la fois : les moteurs int8 et fp16 réutilisent un tampon, et la limite de fils vaut pour tout le
+    # processus. Verrou commun à tous les modèles : deux peuvent être en service un court instant, lors d'un changement.
+    _lock = threading.Lock()
+
     def __init__(self, model_dir: str | Path, max_tokens: int = 64, weights: str | None = None) -> None:
         from tokenizers import Tokenizer  # import tardif : paquet installé par Home Assistant
 
@@ -176,10 +181,11 @@ class NumpyClassifier:
 
     def classify(self, text: str) -> list[tuple[str, float]]:
         ids = [int(i) for i in self.tokenizer.encode(text).ids][: self.max_tokens]
-        if self._threads is not None:
-            with self._threads.limit(limits=getattr(self.model, "max_threads", MAX_THREADS)):
+        with self._lock:
+            if self._threads is not None:
+                with self._threads.limit(limits=getattr(self.model, "max_threads", MAX_THREADS)):
+                    p = self.model.probabilities(ids)
+            else:
                 p = self.model.probabilities(ids)
-        else:
-            p = self.model.probabilities(ids)
         order = np.argsort(-p)[:3]
         return [(self.model.labels[int(i)], float(p[i])) for i in order]
