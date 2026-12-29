@@ -1,9 +1,8 @@
-<!-- 0.6.1 -->
-Les corrections demandées par la relecture du catalogue HACS.
+<!-- 0.6.2 -->
+Une nouvelle présentation, sans changement dans le fonctionnement.
 
-- **Phrases simultanées** : deux phrases reçues au même instant pouvaient se fausser l'une l'autre avec les modèles int8 et fp16. Elles sont maintenant calculées l'une après l'autre.
-- **Codes d'alarme et de serrure** : ils ne sont plus écrits dans le journal de Home Assistant quand le débogage est activé. Si tu l'as déjà activé, relis ce journal avant de le partager.
-- **Démarrage** : le moteur de calcul est chargé sans bloquer Home Assistant.
-- **Suppression de l'intégration** : l'assistant vocal qu'elle a créé reste dans la liste et répond avec l'agent de Home Assistant. Tu peux le supprimer dans Paramètres > Assistants vocaux.
+- **Nouvelle icône** : une bulle de dialogue avec une onde de voix bleu, blanc, rouge.
+- **Page de présentation** : refaite, avec des captures d'écran et des exemples de phrases.
+- **Installation** : l'intégration fait maintenant partie du catalogue HACS. Elle se cherche par son nom, sans ajouter de dépôt personnalisé.
 
 [Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/main/CHANGELOG.md)
