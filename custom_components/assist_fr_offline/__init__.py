@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import logging
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 
@@ -52,6 +52,9 @@ from .download import DownloadError, ModelError, async_ensure_model, model_dir, 
 from .http import MissedPhrasesView
 from .missed import MissedLog
 from .snapshot import HassIO, build_snapshot
+
+if TYPE_CHECKING:
+    from .engine import NumpyClassifier
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.CONVERSATION]
@@ -177,10 +180,8 @@ class Runtime:
 
     async def _async_use(self, directory: Path, spec: dict) -> None:
         """Charge le modèle du dossier et le met en service."""
-        from .engine import NumpyClassifier  # import tardif : numpy et tokenizers hors de la boucle d'événements
-
         weights = next(name for name in spec["files"] if name.endswith((".safetensors", ".onnx")))
-        classifier = await self.hass.async_add_executor_job(NumpyClassifier, directory, MAX_TOKENS, weights)
+        classifier = await self.hass.async_add_executor_job(_load_classifier, directory, weights)
         self.brain = Brain(classifier)
         self.active = {"model": directory.name, "version": spec["version"], "revision": spec["revision"]}
         self.async_show_model(f"Modèle actif : {MODELS[directory.name]['name']} (version {spec['version']})")
@@ -226,7 +227,11 @@ class Runtime:
             self.brain.process, text, reg, states, threshold if threshold is not None else self.threshold, self.io
         )
         plan["alternatives"] = [list(a) for a in plan.get("alternatives", [])]
-        _LOGGER.debug("Plan : %s", {k: v for k, v in plan.items() if k != "text"})
+        # Ni la phrase, ni la réponse, ni les données des appels : un code d'alarme ou de serrure peut s'y trouver
+        _LOGGER.debug(
+            "Plan : %s (%s), appels : %s",
+            plan["intent"], plan["confidence"], [(call["service"], call["entity_id"]) for call in plan.get("calls", [])],
+        )
         if not plan["handled"]:
             await self.async_log_missed(plan, plan.get("reason", "?"))
         elif plan.get("unknown"):
@@ -250,6 +255,13 @@ class Runtime:
             except (HomeAssistantError, vol.Invalid) as err:
                 failures.append(f"{call['entity_id']} : {err}")
         return failures
+
+
+def _load_classifier(directory: Path, weights: str) -> NumpyClassifier:
+    """Importe le moteur et lit le modèle. À lancer hors de la boucle d'événements : numpy et tokenizers sont longs à lire."""
+    from .engine import NumpyClassifier  # noqa: PLC0415
+
+    return NumpyClassifier(directory, MAX_TOKENS, weights)
 
 
 def _runtime(hass: HomeAssistant) -> Runtime:
@@ -318,6 +330,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AssistFrConfigEntry) -> None:
-    """Efface le journal des phrases ratées et l'assistant créé, avec l'intégration."""
+    """Efface le journal des phrases ratées et rend l'assistant créé à l'agent de Home Assistant."""
+    await MissedLog(hass).async_clear()  # en premier : des phrases ne doivent pas rester si la suite échoue
     await async_remove_assistant(hass, entry)
-    await MissedLog(hass).async_clear()
