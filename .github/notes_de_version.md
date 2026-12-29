@@ -1,11 +1,9 @@
-<!-- 0.6.0 -->
-Les modèles passent en version 1.1, et tu peux choisir la version.
+<!-- 0.6.1-beta.1 -->
+Version bêta : les corrections demandées par la relecture du catalogue HACS.
 
-- **Mise à jour automatique** : au redémarrage, l'intégration télécharge la version 1.1 du modèle que tu utilises déjà (Complet ou Petit, fp32, fp16 ou int8), une seule fois, de 54 à 273 Mo. La 1.0 répond en attendant.
-- **Choix de la version** : 1.1 par défaut, ou 1.0, à l'installation comme dans les options. Si tu choisis la 1.0, elle reste en place après les redémarrages et les mises à jour.
-- **« De » et « à »** : « monte la lampe du salon de 10 % » ajoute 10 %, au lieu de régler à 10 %. Pareil pour les volets et le son.
-- **Moins de confusions** : « combien de temps reste-t-il ? » ne donne plus la météo, et « lance le mode vacances pour la sécurité » ne vise plus l'alarme.
+- **Phrases simultanées** : deux phrases reçues au même instant pouvaient se fausser l'une l'autre avec les modèles int8 et fp16. Elles sont maintenant calculées l'une après l'autre.
+- **Codes d'alarme et de serrure** : ils ne sont plus écrits dans le journal de Home Assistant quand le débogage est activé. Si tu l'as déjà activé, relis ce journal avant de le partager.
+- **Démarrage** : le moteur de calcul est chargé sans bloquer Home Assistant.
+- **Suppression de l'intégration** : l'assistant vocal qu'elle a créé reste dans la liste et répond avec l'agent de Home Assistant. Tu peux le supprimer dans Paramètres > Assistants vocaux.
 
-À savoir : « mode de la maison : invités » est pris pour une scène à lancer. Avec les modèles Petit, « allume le toasteur » est pris pour un départ de la tondeuse.
-
-[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/main/CHANGELOG.md)
+[Détail des changements](https://github.com/vifhlab/assist-fr-offline/blob/beta/CHANGELOG.md)
