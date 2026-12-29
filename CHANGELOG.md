@@ -4,6 +4,21 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.6.1] - 2026-12-29
+
+Essayée d'abord en version bêta, 0.6.1-beta.1.
+
+### Corrigé
+
+- Au niveau de journalisation `debug`, le code d'une alarme ou d'une serrure dit dans la phrase était écrit en clair dans le journal de Home Assistant. Seuls l'intention, la confiance, les actions et leurs entités y sont maintenant écrits.
+- Deux phrases reçues au même instant pouvaient fausser le résultat l'une de l'autre avec les modèles int8 et fp16. Elles sont maintenant calculées l'une après l'autre.
+- Le moteur de calcul est chargé sans bloquer Home Assistant au démarrage.
+- Le journal des phrases ratées est effacé en premier quand l'intégration est supprimée.
+
+### Modifié
+
+- Quand l'intégration est supprimée, l'assistant vocal qu'elle a créé reste dans la liste et répond avec l'agent de Home Assistant. Il peut être supprimé dans Paramètres > Assistants vocaux.
+
 ## [0.6.0] - 2026-12-26
 
 Essayée d'abord en version bêta, 0.6.0-beta.1.
@@ -212,7 +227,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.1...HEAD
+[0.6.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...0.6.0
 [0.5.6]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...0.5.6
 [0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5

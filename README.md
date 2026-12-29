@@ -30,7 +30,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.6.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.6.1. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -109,7 +109,7 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 
 Ces réglages se changent ensuite dans les options de l'intégration.
 
-L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Il est retiré avec l'intégration.
+L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 
 Pour garder un assistant existant, y choisir « Assist FR hors ligne » comme agent de conversation.
 
@@ -263,7 +263,7 @@ Autre limite connue : s'il n'y a qu'une lampe exposée, celle du salon, « allum
 
 ## Vie privée
 
-Tout se passe sur la machine de Home Assistant. La seule connexion sortante de l'intégration est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. L'intégration elle-même est téléchargée depuis GitHub, qui affiche publiquement combien de fois chaque version l'a été, sans dire par qui. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, le plan calculé est écrit dans le journal de Home Assistant, sans le texte de la phrase.
+Tout se passe sur la machine de Home Assistant. La seule connexion sortante de l'intégration est le téléchargement du modèle depuis Hugging Face. Aucune phrase n'est envoyée. L'intégration elle-même est téléchargée depuis GitHub, qui affiche publiquement combien de fois chaque version l'a été, sans dire par qui. Les phrases non comprises sont notées sur la machine si le journal des phrases ratées est activé, ce qui est le cas par défaut à l'installation ; au niveau de journalisation `debug`, l'intention, la confiance, les actions et leurs entités sont écrites dans le journal de Home Assistant, sans le texte de la phrase ni les codes d'alarme ou de serrure.
 
 Le journal des phrases ratées aide à savoir ce qui n'a pas été compris. La case est cochée à l'installation et peut être décochée, sur le moment ou plus tard dans les options. Il reste éteint sur une installation d'avant la 0.5.0, tant qu'on ne l'active pas dans les options. Avec un assistant vocal, il peut aussi garder des bouts de conversation captés par erreur. Il garde les 500 dernières phrases non comprises, même si Home Assistant a pris le relais, ou avec un mot inconnu ou dont la confirmation a été refusée : date, texte, raison, intention et confiance. Celles reçues par l'action `process` y sont notées aussi, même sans `execute`. Les suites de quatre chiffres ou plus sont masquées, car ce peut être un code. Il reste sur la machine, dans le dossier `.storage` de Home Assistant, et fait donc partie de ses sauvegardes.
 

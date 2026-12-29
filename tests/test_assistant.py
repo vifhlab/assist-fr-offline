@@ -1,4 +1,4 @@
-"""L'assistant vocal est créé une seule fois, sans toucher aux autres, et part avec l'intégration."""
+"""L'assistant vocal est créé une seule fois, sans toucher aux autres, et revient à Home Assistant sans l'intégration."""
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -88,15 +88,27 @@ async def test_existing_assistant_is_kept(hass: HomeAssistant, entry) -> None:
     assert len(_ours(hass)) == 1
 
 
-async def test_assistant_leaves_with_the_integration(hass: HomeAssistant, entry) -> None:
+@pytest.mark.parametrize("preferred", [False, True])
+async def test_assistant_goes_back_to_home_assistant(hass: HomeAssistant, entry, preferred) -> None:
+    """Sans l'intégration, l'assistant reste et répond avec l'agent de Home Assistant, préféré ou non."""
+    if preferred:
+        _store(hass).async_set_preferred_item(entry.data[DATA_ASSISTANT])
     await hass.config_entries.async_remove(entry.entry_id)
-    assert _ours(hass) == []
+    (assistant,) = _ours(hass)
+    assert (assistant.id, assistant.conversation_engine) == (entry.data[DATA_ASSISTANT], "conversation.home_assistant")
 
 
-async def test_preferred_assistant_goes_back_to_home_assistant(hass: HomeAssistant, entry) -> None:
-    _store(hass).async_set_preferred_item(entry.data[DATA_ASSISTANT])
+async def test_missed_phrases_are_cleared_even_if_the_assistant_fails(hass: HomeAssistant, entry, hass_storage, monkeypatch) -> None:
+    await entry.runtime_data.missed.async_add({"text": "phrase", "intent": "unknown", "confidence": 0.5}, "essai")
+    key = f"{DOMAIN}.missed_phrases"
+    assert key in hass_storage
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError("essai")
+
+    monkeypatch.setattr(assist_pipeline, "async_update_pipeline", broken)
     await hass.config_entries.async_remove(entry.entry_id)
-    assert _ours(hass)[0].conversation_engine == "conversation.home_assistant"
+    assert key not in hass_storage
 
 
 async def test_assistant_with_another_agent_is_kept(hass: HomeAssistant, entry) -> None:
