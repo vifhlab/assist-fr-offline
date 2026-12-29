@@ -115,6 +115,10 @@ Ces réglages se changent ensuite dans les options de l'intégration.
 
 <img src="docs/reglages.png" alt="Options de l'intégration : choix parmi six modèles avec la mémoire de chacun, version du modèle, confiance minimale pour agir." width="380">
 
+Une fois ajoutée, sa page dans Home Assistant montre le modèle en service :
+
+<img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : version 0.6.1, modèle actif Complet int8, version 1.1." width="600">
+
 L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 
 Pour garder un assistant existant, y choisir « Assist FR hors ligne » comme agent de conversation.
