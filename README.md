@@ -20,9 +20,9 @@
 
 ### Pourquoi elle existe
 
-D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Un grand modèle de langage (LLM) s'en sort mieux, mais il demande une machine puissante ou un service en ligne.
+D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Les grandes IA généralistes, comme ChatGPT, s'en sortent mieux, mais elles demandent un service en ligne ou une machine puissante.
 
-Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne sort pas non plus de la maison.
+Assist FR hors ligne se place entre les deux, avec une petite IA entraînée uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne sort pas non plus de la maison.
 
 > **In English:** a Home Assistant custom integration that understands typed or transcribed voice commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
