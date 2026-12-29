@@ -5,24 +5,24 @@
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vifhlab)
 
-> **In English:** a Home Assistant custom integration that understands written commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
+**Commander Home Assistant en français, à la voix ou à l'écrit, sans Internet, grâce à un mini modèle d'IA.**
 
-**Commander Home Assistant en français, sans Internet, grâce à un mini modèle d'IA.**
+![Quatre phrases et la réponse d'Assist FR hors ligne : « il fait trop sombre dans le salon » allume la lampe, « ferme les volets » ferme les deux volets, « monte le chauffage » règle le thermostat sur 21 °C, « j'ai acheté le lait » coche le lait dans la liste de courses.](docs/exemples.png)
+
+**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)**, sans rien installer : l'intégration y répond et agit dans une maison fictive, et les phrases ne sont pas envoyées.
+
+- **Des phrases de tous les jours** : lampes, volets, chauffage, listes, météo, présence, et bien plus de façons de les dire qu'avec Assist d'origine.
+- **Tout reste à la maison** : ni cloud, ni compte, ni abonnement. Internet ne sert qu'à télécharger le modèle, une fois.
+- **Pas besoin de carte graphique** : un simple processeur suffit, avec des versions légères prévues pour le Raspberry Pi.
+- **Des garde-fous** : confirmation avant d'ouvrir un portail ou de couper une alarme, et une question plutôt qu'une action quand un appareil est introuvable.
+
+### Pourquoi elle existe
 
 D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Un grand modèle de langage (LLM) s'en sort mieux, mais il demande une machine puissante ou un service en ligne.
 
-Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français. Il reconnaît bien plus de façons de parler qu'Assist d'origine, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse.
+Assist FR hors ligne se place entre les deux, avec un petit modèle d'IA entraîné uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit.
 
-L'intégration lit une phrase, reconnaît la demande, trouve les appareils concernés et agit. Tout se passe sur la machine de Home Assistant, sur un simple processeur.
-
-| Phrase | Ce qui se passe |
-| --- | --- |
-| « ferme les volets de la chambre » | Les volets se ferment |
-| « il fait combien dans le bureau ? » | La température est donnée en réponse |
-| « ajoute du pain à la liste de courses » | Le pain est ajouté à la liste |
-| « mets un minuteur de dix minutes » | Pas compris : les minuteurs sont hors du champ |
-
-**[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)** : l'intégration y répond et agit dans une maison fictive, sans rien piloter pour de vrai et sans envoyer les phrases.
+> **In English:** a Home Assistant custom integration that understands typed or transcribed voice commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
 Elle ajoute trois choses à Home Assistant :
 
@@ -317,4 +317,4 @@ Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
 
 Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
 
-On peut aussi aider sans rien donner, en laissant Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
+On peut aussi aider sans rien donner. Une étoile sur [le dépôt GitHub](https://github.com/vifhlab/assist-fr-offline) aide les autres à trouver l'intégration : le Marketplace classe ses résultats par nombre d'étoiles. Autre moyen : laisser Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
