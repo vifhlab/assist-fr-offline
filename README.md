@@ -7,7 +7,9 @@
 
 **Commander Home Assistant en français, à la voix ou à l'écrit, sans Internet, grâce à un mini modèle d'IA.**
 
-![Quatre phrases et la réponse d'Assist FR hors ligne : « il fait trop sombre dans le salon » allume la lampe, « ferme les volets » ferme les deux volets, « monte le chauffage » règle le thermostat sur 21 °C, « j'ai acheté le lait » coche le lait dans la liste de courses.](docs/exemples.png)
+![Deux conversations dans Assist. À gauche : « il fait trop sombre dans le salon » allume la lampe, « monte le chauffage » règle le thermostat sur 21 °C, le pain est ajouté à la liste de courses, la fenêtre ouverte est nommée. À droite : l'agent demande confirmation avant d'ouvrir le portail et de déverrouiller la porte d'entrée.](docs/exemples.png)
+
+*Captures de Home Assistant, dans une maison fictive.*
 
 **[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)**, sans rien installer : l'intégration y répond et agit dans une maison fictive, et les phrases ne sont pas envoyées.
 
@@ -110,6 +112,8 @@ Paramètres > Appareils et services > Ajouter une intégration > « Assist FR ho
 | Garder un journal des phrases ratées | Activé | Note sur la machine les phrases non comprises, sans rien envoyer. Décocher la case pour ne rien noter (voir [Vie privée](#vie-privée)) |
 
 Ces réglages se changent ensuite dans les options de l'intégration.
+
+<img src="docs/reglages.png" alt="Options de l'intégration : choix parmi six modèles avec la mémoire de chacun, version du modèle, confiance minimale pour agir." width="380">
 
 L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 
