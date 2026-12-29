@@ -63,7 +63,7 @@ async def test_agent_answers_question(hass: HomeAssistant, setup) -> None:
     setup.table = {"quelle température dans le salon": ("query_temperature", 0.8)}
     response = await _say(hass, "quelle température dans le salon")
     assert response.response_type.value == "query_answer"
-    assert "20.5" in response.speech["plain"]["speech"]
+    assert "20,5" in response.speech["plain"]["speech"]
 
 
 async def test_security_action_needs_high_confidence(hass: HomeAssistant, setup) -> None:

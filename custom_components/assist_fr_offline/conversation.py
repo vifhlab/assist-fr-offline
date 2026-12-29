@@ -71,7 +71,12 @@ class AssistFrConversationEntity(conversation.ConversationEntity):
                 for c in plan["calls"]
             ]
             if failures:
-                response.async_set_error(intent.IntentResponseErrorCode.FAILED_TO_HANDLE, "Échec : " + " ; ".join(failures))
+                names = {t.id: t.name for t in targets}
+                done = [c for c in plan["calls"] if c["entity_id"] not in failures]
+                failed = " ; ".join(f"{names[entity_id]} : {error}" for entity_id, error in failures.items())
+                response.async_set_error(
+                    intent.IntentResponseErrorCode.FAILED_TO_HANDLE, (say(done, names) + " " if done else "") + f"Échec : {failed}"
+                )
             else:
                 response.async_set_results(success_results=targets)
                 response.async_set_speech(plan.get("confirm") or say(plan["calls"], {t.id: t.name for t in targets}))

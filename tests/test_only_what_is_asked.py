@@ -127,7 +127,7 @@ def test_an_unknown_place_is_said(seed) -> None:
 def test_a_thermostat_measures_its_room() -> None:
     house = [(ent("climate.essai_t", "Thermostat", "salon", current_temperature=20.5, temperature=19), "heat"),
              (ent("sensor.essai_c", "Sonde", "cuisine", device_class="temperature", unit_of_measurement="°C"), "18")]
-    assert ask("quelle température dans le salon ?", "query_temperature", house=house)["reply"] == "Salon : 20.5 °C"
+    assert ask("quelle température dans le salon ?", "query_temperature", house=house)["reply"] == "Salon : 20,5 °C"
     house.append((ent("sensor.essai_s", "Sonde salon", "salon", device_class="temperature", unit_of_measurement="°C"), "21"))
     assert ask("quelle température dans le salon ?", "query_temperature", house=house)["reply"] == "Salon : 21 °C"
 

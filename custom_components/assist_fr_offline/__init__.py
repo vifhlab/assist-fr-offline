@@ -12,7 +12,7 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
@@ -48,7 +48,7 @@ from .const import (
 )
 from .assistant import async_add_assistant, async_remove_assistant
 from .core.brain import Brain
-from .download import DownloadError, ModelError, async_ensure_model, model_dir, remove_other_models
+from .download import DownloadError, async_ensure_model, model_dir, remove_other_models
 from .http import MissedPhrasesView
 from .missed import MissedLog
 from .snapshot import HassIO, build_snapshot
@@ -141,7 +141,7 @@ class Runtime:
                 on_previous = self._async_use_previous if self.brain is None else None
                 directory = await async_ensure_model(self.hass, model, on_previous, version)
                 await self._async_use(directory, model_spec(model, version))
-            except (ModelError, OSError, ValueError, KeyError) as err:
+            except Exception as err:  # noqa: BLE001 - toute panne doit être signalée, et tokenizers lève des Exception nues
                 self._report(err, model, version)
                 # Une empreinte fausse ou un disque plein ne s'arrangent pas seuls : pas de nouvel essai, pour ne pas
                 # retélécharger des centaines de Mo toutes les heures.
@@ -191,7 +191,7 @@ class Runtime:
         """Met en service un modèle déjà présent, le temps de télécharger le nouveau."""
         try:
             await self._async_use(directory, spec)
-        except (OSError, ValueError, KeyError) as err:
+        except Exception as err:  # noqa: BLE001 - le téléchargement du nouveau modèle doit continuer
             _LOGGER.warning("Modèle précédent inutilisable : %s", err)
             return
         _LOGGER.info("Le modèle précédent reste en service pendant le téléchargement du nouveau")
@@ -243,17 +243,20 @@ class Runtime:
         if self.log_missed:
             await self.missed.async_add(plan, reason)
 
-    async def async_execute(self, plan: dict[str, Any], context=None) -> list[str]:
-        """Exécute les appels d'un plan. Rend la liste des échecs (vide si tout s'est bien passé)."""
-        failures = []
-        for call in plan.get("calls", []):
+    async def async_execute(self, plan: dict[str, Any], context: Context | None = None) -> dict[str, str]:
+        """Exécute les appels d'un plan, tous en même temps. Rend les échecs : entité -> erreur (vide si tout s'est bien passé)."""
+        failures: dict[str, str] = {}
+
+        async def run(call: dict[str, Any]) -> None:
             domain, service = call["service"].split(".", 1)
             try:
                 await self.hass.services.async_call(
                     domain, service, {"entity_id": call["entity_id"], **call.get("data", {})}, blocking=True, context=context
                 )
-            except (HomeAssistantError, vol.Invalid) as err:
-                failures.append(f"{call['entity_id']} : {err}")
+            except Exception as err:  # noqa: BLE001 - l'erreur d'un appareil ne doit ni arrêter les autres, ni laisser sans réponse
+                failures[call["entity_id"]] = str(err) or type(err).__name__
+
+        await asyncio.gather(*(run(call) for call in plan.get("calls", [])))
         return failures
 
 
@@ -279,7 +282,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         plan = await runtime.async_plan(call.data[ATTR_TEXT], call.data.get(ATTR_THRESHOLD))
         plan["executed"] = False
         if call.data[ATTR_EXECUTE] and plan.get("calls"):
-            plan["failures"] = await runtime.async_execute(plan, call.context)
+            failures = await runtime.async_execute(plan, call.context)
+            plan["failures"] = [f"{entity_id} : {error}" for entity_id, error in failures.items()]
             plan["executed"] = True
         return plan
 

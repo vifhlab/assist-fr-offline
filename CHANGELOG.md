@@ -4,6 +4,25 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.6.3-beta.1] - 2026-12-30
+
+### Corrigé
+
+- Une porte ou une fenêtre ouverte qui n'est rangée dans aucune pièce était ignorée dès qu'une autre avait une pièce : la réponse pouvait être « Oui, tout est fermé. » à tort. Tous les capteurs d'ouverture exposés à Assist comptent maintenant, y compris ceux d'un véhicule.
+- Un appareil indisponible n'est plus annoncé comme commandé : « Indisponible : Lampe du salon. Je n'ai rien fait. ». S'il y en a d'autres, ils sont commandés, et celui qui manque est nommé.
+- Les énumérations coupées disent combien il en reste (ouvertures, articles d'une liste, rendez-vous). Les alertes de fumée, de gaz ou de fuite sont toutes citées dans le résumé.
+- L'erreur imprévue d'un appareil n'empêche plus de commander les suivants ni de répondre. La réponse dit ce qui est fait et ce qui a échoué. Une liste de tâches qui ne répond pas ne bloque plus la réponse non plus.
+- Un moteur de calcul impossible à charger est signalé dans Réparations, au lieu d'un « en cours de chargement » sans fin.
+- « Fond », « milieu », « max »… dans le nom d'un appareil ne sont plus pris pour un réglage : « règle la lampe du plafond » la mettait à 100 %. De même pour une couleur dans un nom.
+- « Allume les lampes » n'allume plus seulement celle qui s'appelle « Lampe ».
+- « Vitesse 2 » d'un ventilateur est la deuxième vitesse de cet appareil, d'après le nombre de vitesses qu'il annonce. La vitesse 4 pouvait être plus lente que la 3.
+
+### Modifié
+
+- Les modèles fp32 ajoutent environ 160 Mo de mémoire en moins (Complet) et 105 Mo en moins (Petit), avec les mêmes réponses.
+- Les appareils d'une même demande sont commandés en même temps, et non plus l'un après l'autre.
+- Les nombres sont écrits avec une virgule dans toutes les réponses : « 20,5 °C ». Une automatisation qui lit le nombre dans la réponse est à adapter.
+
 ## [0.6.2] - 2026-12-29
 
 Aucun changement dans le fonctionnement de l'intégration.
@@ -236,7 +255,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.2...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3-beta.1...HEAD
+[0.6.3-beta.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.2...0.6.3-beta.1
 [0.6.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.1...0.6.2
 [0.6.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...0.6.0

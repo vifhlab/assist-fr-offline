@@ -52,10 +52,10 @@
   "selector": {
     "model": {
       "options": {
-        "complet": "Complet fp32 (385 Mo de mémoire, par défaut)",
+        "complet": "Complet fp32 (225 Mo de mémoire, par défaut)",
         "complet-fp16": "Complet fp16 (165 Mo)",
         "complet-int8": "Complet int8 (100 Mo, conseillé sur Raspberry Pi)",
-        "petit": "Petit fp32 (320 Mo)",
+        "petit": "Petit fp32 (170 Mo)",
         "petit-fp16": "Petit fp16 (140 Mo)",
         "petit-int8": "Petit int8 (90 Mo, le plus léger)"
       }
