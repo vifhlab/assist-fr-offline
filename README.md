@@ -69,19 +69,21 @@ Il faut Home Assistant 2025.12 ou plus récent.
 
 ### Par le Marketplace (Home Assistant 2026.11 ou plus récent)
 
+1. Ouvrir Paramètres > Marketplace.
+2. Chercher « Assist FR hors ligne ».
+3. L'installer, puis redémarrer Home Assistant.
+
+Ce bouton ouvre directement sa page dans le Marketplace de votre Home Assistant :
+
 [![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
-
-Ce bouton ouvre le dépôt dans le Marketplace de votre Home Assistant. Sinon :
-
-1. Paramètres > Marketplace > menu ⋮ > Dépôts personnalisés.
-2. Ajouter `https://github.com/vifhlab/assist-fr-offline`, type « Intégration ».
-3. Installer « Assist FR hors ligne ».
 
 ### Par HACS (Home Assistant 2025.12 à 2026.10)
 
-[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
+Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Y chercher « Assist FR hors ligne », l'installer, puis redémarrer Home Assistant.
 
-Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Ce bouton y ouvre le dépôt. Sinon : HACS > menu ⋮ > Dépôts personnalisés, ajouter la même adresse, type « Intégration », puis installer « Assist FR hors ligne » et redémarrer Home Assistant.
+Ce bouton ouvre directement sa page dans HACS :
+
+[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
 
 L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.2, elle n'a pas d'icône.
 
