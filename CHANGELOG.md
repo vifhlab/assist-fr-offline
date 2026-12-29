@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Modifié
+
+- Nouvelle icône : une bulle de dialogue avec une onde de voix bleu, blanc, rouge.
+
 ## [0.6.1] - 2026-12-29
 
 Essayée d'abord en version bêta, 0.6.1-beta.1.
