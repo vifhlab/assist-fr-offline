@@ -4,7 +4,8 @@ L'intégration ne sait agir que tout de suite. Sans ce contrôle, l'heure ou le 
 """
 import re
 
-from .resolver import INTENT_DOMAINS, STOP, norm, tokens
+from .resolver import INTENT_DOMAINS
+from .words import STOP, names_of, norm, tokens
 
 COUNT = (r"(?:\d+(?:[.,]\d+)?|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente|"
          r"quarante|cinquante|soixante|quelques|demi|demie|petite|bonne|quart d)")
@@ -28,7 +29,7 @@ def for_later(text, intent, entities):
     toks = set(tokens(said))
     for e in entities:
         if e["domain"] in domains:
-            for name in [e["name"], *e.get("aliases", [])]:
+            for name in names_of(e):
                 words = [t for t in tokens(name) if t not in STOP]
                 if words and set(words) <= toks:
                     said = said.replace(norm(name), " , ")

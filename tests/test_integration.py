@@ -2,12 +2,11 @@
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
+from custom_components.assist_fr_offline import const
 from homeassistant.components import conversation
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.setup import async_setup_component
-
-from custom_components.assist_fr_offline import const
 
 DOMAIN = "assist_fr_offline"
 AGENT = "conversation.assist_fr_hors_ligne"

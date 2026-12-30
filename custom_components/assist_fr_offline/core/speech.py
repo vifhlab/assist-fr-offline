@@ -3,7 +3,7 @@
 Elle est écrite d'après les appels envoyés, pas d'après la phrase reçue : une erreur de compréhension s'entend tout de suite.
 """
 from .readers import COLORS
-from .resolver import norm
+from .words import norm
 
 # Premiers mots des noms d'appareils, pour l'article. Un nom qui commence autrement (« Ficus ») est dit tel quel.
 MASCULINE = set(
@@ -119,7 +119,7 @@ def of(name):
     for article, short in (("le ", "du "), ("les ", "des ")):
         if said != name and said.startswith(article):
             return short + said[len(article):]
-    vowel = norm(said)[:1] in set("aeiouy") and not said[:2] == "l'"
+    vowel = norm(said)[:1] in set("aeiouy") and said[:2] != "l'"
     return f"d'{said}" if vowel else f"de {said}"
 
 

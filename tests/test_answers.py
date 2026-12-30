@@ -2,7 +2,7 @@
 
 L'intention est donnée par la table : ces tests ne disent rien de la compréhension, qui dépend du modèle.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -111,7 +111,7 @@ def ask(text, intent, house=HOUSE, conf=0.99, areas=AREAS, **changes):
         e["entity_id"]: {
             "state": changes.get(e["entity_id"].replace(".", "_"), state),
             "attributes": e["attributes"],
-            "last_changed": datetime.now(timezone.utc).isoformat(),
+            "last_changed": datetime.now(UTC).isoformat(),
         }
         for e, state in house
     }
@@ -510,7 +510,7 @@ def test_each_thing_named_has_its_answer(text, reply) -> None:
 
 
 def test_no_duration_from_a_restart() -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     def at(**ago):
         return (now - timedelta(**ago)).isoformat()

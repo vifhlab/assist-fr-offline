@@ -2,13 +2,12 @@
 import asyncio
 
 import pytest
-
-from homeassistant.helpers import issue_registry as ir
-from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-import custom_components.assist_fr_offline as integ
+from custom_components.assist_fr_offline import runtime
 from custom_components.assist_fr_offline.core import readers
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 
 from .test_answers import ask, calls
 from .test_integration import DOMAIN, _say, setup  # noqa: F401 - fixture partagée
@@ -180,7 +179,7 @@ async def test_an_engine_that_cannot_load_is_reported(hass, fake_model, monkeypa
     def broken(*_args):
         raise ImportError("processeur non pris en charge")
 
-    monkeypatch.setattr(integ, "_load_classifier", broken)
+    monkeypatch.setattr(runtime, "_load_classifier", broken)
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
     entry = MockConfigEntry(domain=DOMAIN, title="Assist FR hors ligne", options={})

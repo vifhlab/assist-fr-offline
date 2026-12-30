@@ -1,7 +1,6 @@
 """Téléchargement du modèle depuis Hugging Face, avec vérification des empreintes SHA-256."""
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 import hashlib
 import logging
@@ -121,7 +120,7 @@ async def _download(hass: HomeAssistant, url: str, dest: Path, digest: str) -> N
         if h.hexdigest() != digest:
             raise ModelError(f"empreinte SHA-256 inattendue pour {dest.name}")
         await hass.async_add_executor_job(tmp.replace, dest)
-    except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+    except (TimeoutError, aiohttp.ClientError) as err:
         raise DownloadError(f"téléchargement impossible ({err}) : {url}") from err
     finally:
         await hass.async_add_executor_job(lambda: tmp.unlink(missing_ok=True))

@@ -7,6 +7,8 @@ from datetime import timedelta
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, setup_test_component_platform
 
+from custom_components.assist_fr_offline.conversation import _name
+from custom_components.assist_fr_offline.snapshot import HassIO, build_snapshot
 from homeassistant.components import conversation
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
@@ -18,9 +20,6 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-
-from custom_components.assist_fr_offline.conversation import _name
-from custom_components.assist_fr_offline.snapshot import HassIO, build_snapshot
 
 from .test_integration import AGENT, DOMAIN, _say, setup  # noqa: F401
 

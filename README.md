@@ -32,7 +32,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.6.3. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.6.4. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -310,7 +310,22 @@ Le calcul est fait en numpy : ONNX Runtime ne s'installe pas dans Home Assistant
 
 ### Organisation du code
 
-Le dossier `core/` (résolution des appareils, lectures, plan) ne dépend pas de Home Assistant. `engine.py` fait le calcul du réseau en numpy ; `tests/test_engine.py` le compare à des sorties PyTorch enregistrées (variable `ASSIST_FR_REF_MODEL` : dossier d'un modèle accompagné de `reference.json`). `engine_int8.py` lit le fichier ONNX int8 sans le paquet `onnx` et fait le calcul quantifié ; `engine_fp16.py` lit le fichier ONNX fp16 et réutilise le calcul de `engine.py`. `tests/test_engine_int8.py` et `tests/test_engine_fp16.py` les comparent aux sorties d'ONNX Runtime sur de minuscules modèles aléatoires (`tests/fixtures/mini_int8/` et `mini_fp16/`, fabriqués par leur `fabrique.py`).
+Le dossier `core/` ne dépend pas de Home Assistant. Une phrase y suit ce chemin :
+
+| Fichier | Rôle |
+| --- | --- |
+| `brain.py` | écarte ce qui n'est pas sûr, puis choisit entre répondre et agir |
+| `words.py`, `places.py` | mots, fautes tolérées, pièces et étages |
+| `resolver.py` | trouve les appareils désignés |
+| `answers.py`, `readers.py` | états, listes, capteurs, météo, agendas |
+| `actions.py` | appels à envoyer à Home Assistant |
+| `request.py`, `unknown.py` | demande en cours, confirmation, mots introuvables |
+| `double.py`, `later.py` | demandes refusées : deux actions, ou une action plus tard |
+| `speech.py` | phrase qui dit ce qui est fait |
+
+En dehors de `core/`, `runtime.py` charge le modèle et exécute les appels. `engine.py` fait le calcul du réseau en numpy ; `engine_fp16.py` et `engine_int8.py` n'en changent que la lecture des poids et le produit par une matrice, à partir du fichier ONNX lu par `onnx_file.py` sans le paquet `onnx`.
+
+`tests/test_engine.py` compare le calcul à des sorties PyTorch enregistrées (variable `ASSIST_FR_REF_MODEL` : dossier d'un modèle accompagné de `reference.json`). `tests/test_engine_int8.py` et `tests/test_engine_fp16.py` le comparent aux sorties d'ONNX Runtime sur de minuscules modèles aléatoires (`tests/fixtures/mini_int8/` et `mini_fp16/`, fabriqués par leur `fabrique.py`), et `tests/test_real_model.py` sur un modèle publié (variable `ASSIST_FR_INT8`, paquet `onnxruntime`).
 
 ## Licence et sources
 

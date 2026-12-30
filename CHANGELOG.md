@@ -4,6 +4,22 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.6.4] - 2026-12-30
+
+Essayée d'abord en version bêta, 0.6.4-beta.1.
+
+Rangement du code, sans changement voulu dans ce que l'intégration comprend, répond ou commande.
+
+### Modifié
+
+- La recherche des appareils et la préparation de la réponse sont plus rapides : environ 1 ms au lieu de 7 dans une maison de 240 appareils, sur un PC. L'essentiel de l'attente reste le calcul du modèle.
+- Les longues fonctions sont découpées et le code répété est regroupé, dans `core/` et dans les trois moteurs de calcul.
+- Avant chaque publication, un modèle publié est calculé pour de bon et comparé à ONNX Runtime.
+
+### Corrigé
+
+- L'action `process` ne rend plus une clé interne, `sec_check`, avec certaines phrases du type « ouvre ».
+
 ## [0.6.3] - 2026-12-30
 
 Essayée d'abord en deux versions bêta, 0.6.3-beta.1 et 0.6.3-beta.2.
@@ -259,7 +275,8 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3...HEAD
+[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.4...HEAD
+[0.6.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3...0.6.4
 [0.6.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.2...0.6.3
 [0.6.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.1...0.6.2
 [0.6.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...0.6.1

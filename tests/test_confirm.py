@@ -4,13 +4,12 @@ import re
 import pytest
 from pytest_homeassistant.common import async_mock_service
 
+from custom_components.assist_fr_offline.const import MAX_MISSED
+import custom_components.assist_fr_offline.conversation as agent
 from homeassistant.components import conversation
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import Unauthorized
-
-import custom_components.assist_fr_offline.conversation as agent
-from custom_components.assist_fr_offline.const import MAX_MISSED
 
 from .test_integration import AGENT, DOMAIN, setup  # noqa: F401 - fixture partagée
 
