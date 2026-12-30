@@ -17,15 +17,15 @@
     "conversation",
     "http"
   ],
-  "documentation": "https://github.com/vifhlab/assist-fr-offline",
+  "documentation": "https://github.com/vifhlab/zelie",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/vifhlab/assist-fr-offline/issues",
+  "issue_tracker": "https://github.com/vifhlab/zelie/issues",
   "requirements": [
     "numpy>=2.0.0",
     "tokenizers>=0.20.0",
     "threadpoolctl>=3.1.0"
   ],
   "single_config_entry": true,
-  "version": "0.6.4"
+  "version": "0.7.0"
 }

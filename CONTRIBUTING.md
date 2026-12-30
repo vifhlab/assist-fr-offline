@@ -4,7 +4,7 @@ Merci de l'intérêt porté au projet. Il est fait sur du temps libre : les rép
 
 ## Signaler un problème
 
-Les tickets se créent depuis l'onglet [Issues](https://github.com/vifhlab/assist-fr-offline/issues), avec le modèle qui convient :
+Les tickets se créent depuis l'onglet [Issues](https://github.com/vifhlab/zelie/issues), avec le modèle qui convient :
 
 - **Phrase mal comprise** : la phrase, ce qui était attendu, et le plan rendu par l'action `assist_fr_offline.process` ;
 - **Bogue** : installation, démarrage, téléchargement du modèle, plantage ;

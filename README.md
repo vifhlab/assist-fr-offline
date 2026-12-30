@@ -1,7 +1,7 @@
 # Zélie
 
-[![Tests](https://github.com/vifhlab/assist-fr-offline/actions/workflows/tests.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/tests.yml)
-[![Validation](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml)
+[![Tests](https://github.com/vifhlab/zelie/actions/workflows/tests.yml/badge.svg)](https://github.com/vifhlab/zelie/actions/workflows/tests.yml)
+[![Validation](https://github.com/vifhlab/zelie/actions/workflows/validate.yml/badge.svg)](https://github.com/vifhlab/zelie/actions/workflows/validate.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vifhlab)
 
@@ -34,7 +34,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.6.4. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.7.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -79,7 +79,7 @@ Il faut Home Assistant 2025.12 ou plus récent.
 
 Ce bouton ouvre directement sa page dans le Marketplace de votre Home Assistant :
 
-[![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
+[![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=zelie&category=integration)
 
 ### Par HACS (Home Assistant 2025.12 à 2026.10)
 
@@ -87,13 +87,13 @@ Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut
 
 Ce bouton ouvre directement sa page dans HACS :
 
-[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=assist-fr-offline&category=integration)
+[![Ouvrir ce dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vifhlab&repository=zelie&category=integration)
 
 L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.2, elle n'a pas d'icône.
 
 ### À la main
 
-1. Télécharger [`assist_fr_offline.zip`](https://github.com/vifhlab/assist-fr-offline/releases/latest/download/assist_fr_offline.zip), joint à chaque version depuis la 0.5.4.
+1. Télécharger [`assist_fr_offline.zip`](https://github.com/vifhlab/zelie/releases/latest/download/assist_fr_offline.zip), joint à chaque version depuis la 0.5.4.
 2. Dans la configuration de Home Assistant, vider ou créer le dossier `custom_components/assist_fr_offline`, et y extraire le zip : `manifest.json` doit se trouver directement dedans.
 3. Redémarrer Home Assistant.
 <!-- ha-marketplace:exclude-end -->
@@ -344,4 +344,4 @@ Ce projet n'est pas affilié à Home Assistant ni à Nabu Casa.
 
 Ce projet est fait sur du temps libre. Pour encourager la suite : [Ko-fi](https://ko-fi.com/vifhlab).
 
-On peut aussi aider sans rien donner. Une étoile sur [le dépôt GitHub](https://github.com/vifhlab/assist-fr-offline) aide les autres à trouver l'intégration : le Marketplace tient compte de leur nombre pour classer ses résultats. Autre moyen, laisser Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
+On peut aussi aider sans rien donner. Une étoile sur [le dépôt GitHub](https://github.com/vifhlab/zelie) aide les autres à trouver l'intégration : le Marketplace tient compte de leur nombre pour classer ses résultats. Autre moyen, laisser Home Assistant compter les installations : Paramètres > Système > Analytique, activer « Analytique de base » puis « Utilisation ». C'est Home Assistant qui envoie alors, de façon anonyme, la liste des intégrations utilisées, et le total est [public](https://analytics.home-assistant.io/custom_integrations.json). L'intégration, elle, n'envoie rien.
