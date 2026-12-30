@@ -6,7 +6,7 @@ Seule la dernière version publiée reçoit des corrections.
 
 ## Signaler une faille
 
-Merci de **ne pas ouvrir de ticket public**. Utiliser le signalement privé de GitHub : onglet **Security** du dépôt, bouton **Report a vulnerability** ([lien direct](https://github.com/vifhlab/assist-fr-offline/security/advisories/new)). Le signalement n'est visible que par les mainteneurs.
+Merci de **ne pas ouvrir de ticket public**. Utiliser le signalement privé de GitHub : onglet **Security** du dépôt, bouton **Report a vulnerability** ([lien direct](https://github.com/vifhlab/zelie/security/advisories/new)). Le signalement n'est visible que par les mainteneurs.
 
 Indiquer la version de l'intégration, celle de Home Assistant, et de quoi reproduire le problème. Le projet est fait sur du temps libre : la réponse peut prendre quelques jours.
 

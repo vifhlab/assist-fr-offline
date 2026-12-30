@@ -1,4 +1,4 @@
-"""Assist FR hors ligne : comprend des commandes en français sans Internet, avec un classifieur local."""
+"""Zélie : comprend des commandes en français sans Internet, avec un classifieur local."""
 from __future__ import annotations
 
 import voluptuous as vol
@@ -37,7 +37,7 @@ def _runtime(hass: HomeAssistant) -> Runtime:
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is ConfigEntryState.LOADED:
             return entry.runtime_data
-    raise ServiceValidationError("Assist FR hors ligne n'est pas configuré.")
+    raise ServiceValidationError("L'intégration Zélie n'est pas configurée.")
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

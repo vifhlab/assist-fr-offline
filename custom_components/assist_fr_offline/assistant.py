@@ -1,4 +1,4 @@
-"""Ajoute « Assist FR hors ligne » à la liste des assistants vocaux, une seule fois."""
+"""Ajoute « Zélie » à la liste des assistants vocaux, une seule fois."""
 from __future__ import annotations
 
 import logging

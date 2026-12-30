@@ -4,6 +4,13 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+## [0.7.0] - 2026-12-30
+
+### Modifié
+
+- L'intégration s'appelle maintenant **Zélie**, au lieu de « Assist FR hors ligne ». Seul le nom affiché change : l'identifiant `assist_fr_offline`, les actions et les réglages restent les mêmes. Sur une installation existante, l'assistant et l'agent `conversation.assist_fr_hors_ligne` gardent leur nom, et les automatisations continuent de marcher. Sur une nouvelle installation, l'agent est `conversation.zelie`.
+- Le dépôt GitHub s'appelle maintenant `vifhlab/zelie`. Les anciens liens y mènent toujours.
+
 ## [0.6.4] - 2026-12-30
 
 Essayée d'abord en version bêta, 0.6.4-beta.1.
@@ -275,21 +282,22 @@ Première version sous forme d'intégration. Essayée sur Home Assistant OS avec
 - Téléchargement du modèle au premier démarrage, avec révision épinglée et vérification de l'empreinte SHA-256 de chaque fichier ; copie manuelle possible sans Internet.
 - Garde-fous : seuil de confiance, confiance d'au moins 0,95 et verbe explicite pour les actions sensibles, entités exposées à Assist seulement.
 
-[Non publié]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.4...HEAD
-[0.6.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.3...0.6.4
-[0.6.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.2...0.6.3
-[0.6.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.1...0.6.2
-[0.6.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.6.0...0.6.1
-[0.6.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.6...0.6.0
-[0.5.6]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.5...0.5.6
-[0.5.5]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.4...0.5.5
-[0.5.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.3...0.5.4
-[0.5.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.2...0.5.3
-[0.5.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.1...0.5.2
-[0.5.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.5.0...0.5.1
-[0.5.0]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.4...0.5.0
-[0.4.4]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.3...0.4.4
-[0.4.3]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.2...0.4.3
-[0.4.2]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.1...0.4.2
-[0.4.1]: https://github.com/vifhlab/assist-fr-offline/compare/0.4.0...0.4.1
-[0.4.0]: https://github.com/vifhlab/assist-fr-offline/releases/tag/0.4.0
+[Non publié]: https://github.com/vifhlab/zelie/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/vifhlab/zelie/compare/0.6.4...0.7.0
+[0.6.4]: https://github.com/vifhlab/zelie/compare/0.6.3...0.6.4
+[0.6.3]: https://github.com/vifhlab/zelie/compare/0.6.2...0.6.3
+[0.6.2]: https://github.com/vifhlab/zelie/compare/0.6.1...0.6.2
+[0.6.1]: https://github.com/vifhlab/zelie/compare/0.6.0...0.6.1
+[0.6.0]: https://github.com/vifhlab/zelie/compare/0.5.6...0.6.0
+[0.5.6]: https://github.com/vifhlab/zelie/compare/0.5.5...0.5.6
+[0.5.5]: https://github.com/vifhlab/zelie/compare/0.5.4...0.5.5
+[0.5.4]: https://github.com/vifhlab/zelie/compare/0.5.3...0.5.4
+[0.5.3]: https://github.com/vifhlab/zelie/compare/0.5.2...0.5.3
+[0.5.2]: https://github.com/vifhlab/zelie/compare/0.5.1...0.5.2
+[0.5.1]: https://github.com/vifhlab/zelie/compare/0.5.0...0.5.1
+[0.5.0]: https://github.com/vifhlab/zelie/compare/0.4.4...0.5.0
+[0.4.4]: https://github.com/vifhlab/zelie/compare/0.4.3...0.4.4
+[0.4.3]: https://github.com/vifhlab/zelie/compare/0.4.2...0.4.3
+[0.4.2]: https://github.com/vifhlab/zelie/compare/0.4.1...0.4.2
+[0.4.1]: https://github.com/vifhlab/zelie/compare/0.4.0...0.4.1
+[0.4.0]: https://github.com/vifhlab/zelie/releases/tag/0.4.0

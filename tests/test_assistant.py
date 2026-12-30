@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
-NAME = "Assist FR hors ligne"
+NAME = "Zélie"
 
 
 @pytest.fixture

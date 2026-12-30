@@ -9,7 +9,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.setup import async_setup_component
 
 DOMAIN = "assist_fr_offline"
-AGENT = "conversation.assist_fr_hors_ligne"
+AGENT = "conversation.zelie"
 NEWEST, OLDER = const.model_versions(const.DEFAULT_MODEL)
 
 
@@ -24,7 +24,7 @@ async def setup(hass: HomeAssistant, fake_model):
     hass.states.async_set("sensor.t", "20.5", {"friendly_name": "Thermomètre salon", "device_class": "temperature", "unit_of_measurement": "°C"})
     for eid, exposed in (("light.salon", True), ("light.cuisine", True), ("light.cachee", False), ("cover.portail", True), ("sensor.t", True)):
         async_expose_entity(hass, "conversation", eid, exposed)
-    entry = MockConfigEntry(domain=DOMAIN, title="Assist FR hors ligne", options={"model": "complet", "threshold": 0.85})
+    entry = MockConfigEntry(domain=DOMAIN, title="Zélie", options={"model": "complet", "threshold": 0.85})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
