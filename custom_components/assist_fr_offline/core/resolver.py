@@ -388,6 +388,7 @@ def resolve(text, intent, reg, states=None):
     # 1) correspondance par nom ou alias
     scored = []
     area_words = set()
+    many = any(t.endswith("s") and t in TYPE_OF for t in toks)
     rooms = {a["id"]: {t for t in tokens(a["name"]) if t not in STOP} for a in areas}
     for a in areas:
         if a["id"] in area_ids:
@@ -402,6 +403,9 @@ def resolve(text, intent, reg, states=None):
             # un nom fait uniquement de mots de type/pièce ("Volet cuisine") compte, mais un nom générique seul ("Chambre") non
             sc = phrase_score(n, toks)
             if all(t in TYPE_OF or t in area_words for t in nt) and not any(t in TYPE_OF for t in nt):
+                sc = 0.0
+            # « les lampes » les demande toutes, et pas seulement celle qui s'appelle « Lampe »
+            if many and all(t in TYPE_OF and t not in toks for t in nt):
                 sc = 0.0
             best = max(best, sc)
         # « Volet chambre », dans la pièce Chambre, n'est pas « le volet de la chambre d'amis »
@@ -418,7 +422,6 @@ def resolve(text, intent, reg, states=None):
             # « Volet chambre » ne dit qu'un type et une pièce : « les volets du salon et de la chambre » ne le nomme pas
             plain = [e for e in picked if any(all(t in TYPE_OF or t in area_words or t in STOP for t in tokens(n))
                                               for n in [e["name"]] + e.get("aliases", []))]
-            many = any(t.endswith("s") and t in TYPE_OF for t in toks)
             if len(plain) == len(picked) and (many or (len(area_ids) > 1 and not floor)):
                 wanted = [e["entity_id"] for e in picked]
                 for a in area_ids:

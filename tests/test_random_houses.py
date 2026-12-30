@@ -123,7 +123,7 @@ def test_two_rooms_are_two_requests(seed) -> None:
         for name, area in ((name1, id1), (name2, id2)):
             value = [state for e, state in house if e["area"] == area and e["attributes"].get("device_class") == kind]
             if value:
-                assert value[0] in reply
+                assert value[0].replace(".", ",") in reply
             else:
                 assert name in reply and word.lower() in reply.lower()
 

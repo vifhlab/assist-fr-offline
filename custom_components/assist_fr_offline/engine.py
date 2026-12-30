@@ -83,9 +83,9 @@ class NumpyModel:
         p = read_safetensors(model_dir / "model.safetensors")
         self.p = p
         self.prefix = "roberta." if any(k.startswith("roberta.") for k in p) else ""
-        # Les matrices des couches sont transposées une fois pour toutes (x @ W.T).
+        # Transposées par une vue, sans copie : les poids restent dans le fichier, que le système relit à la demande.
         self.w = {
-            name: np.ascontiguousarray(v.T)
+            name: v.T
             for name, v in p.items()
             if name.endswith(".weight") and v.ndim == 2 and "embeddings" not in name
         }

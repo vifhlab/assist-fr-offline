@@ -32,7 +32,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.6.2. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.6.3. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -44,11 +44,11 @@ Le modèle, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/disti
 - lecture et volume des lecteurs multimédias ;
 - robots aspirateurs et tondeuses ;
 - activer ou désactiver une automatisation ;
-- questions : état d'un appareil, température, humidité, capteurs, présence, sécurité, météo, ce qui est allumé, bilan de la maison, heure, agenda ;
+- questions : état d'un appareil, température, humidité, capteurs, présence, sécurité, météo, ce qui est allumé ou ouvert (« tout est fermé ? »), bilan de la maison, heure, agenda ;
 - listes : ajouter, cocher, lire ;
 - aide, et refus de ce qui sort du champ (minuteurs, rappels, recherches…).
 
-Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
+Avec plusieurs alarmes, il faut nommer celle dont on parle : « désarme l'alarme du jardin ». Sinon l'agent demande laquelle. Un appareil ou un thermomètre demandé qui ne répond pas est annoncé comme indisponible. Une question sur une porte, un portail ou une alarme que la maison n'a pas reçoit « Je n'ai pas trouvé de portail. ».
 
 Les étages de Home Assistant sont reconnus (« ferme les volets à l'étage », « éteins tout en bas »), à condition que les pièces y soient rangées. « En bas » désigne le rez-de-chaussée, sans la cave ; « en haut », tout ce qui est au-dessus. Sans autre capteur dans la pièce, la température vient du thermostat.
 
@@ -117,7 +117,7 @@ Ces réglages se changent ensuite dans les options de l'intégration.
 
 Une fois ajoutée, sa page dans Home Assistant montre le modèle en service :
 
-<img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : version 0.6.2, modèle actif Complet int8, version 1.1." width="600">
+<img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : version 0.6.3, modèle actif Complet int8, version 1.1." width="600">
 
 L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 
@@ -180,21 +180,21 @@ En cas de problème, « Télécharger les diagnostics », sur cette même carte,
 ### Quel modèle choisir
 
 - **PC ou mini-PC avec de la mémoire libre** : Complet fp32, le réglage par défaut.
-- **Raspberry Pi ou mémoire limitée** : Complet int8. Presque autant de réponses justes, pour environ quatre fois moins de mémoire.
+- **Raspberry Pi ou mémoire limitée** : Complet int8. Presque autant de réponses justes, pour environ deux fois moins de mémoire.
 - **Mémoire très limitée** : Petit int8, le plus léger. Il se trompe un peu plus souvent avec une confiance élevée (en version 1.1, 26 phrases sur 5 163 classées à tort dans une action, contre 20 pour Complet fp32 et 19 pour Complet int8).
 
 Les six modèles :
 
 | Modèle | Téléchargement | Mémoire ajoutée | Pour qui |
 | --- | --- | --- | --- |
-| [Complet fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 273 Mo | 385 Mo | PC, mini-PC (par défaut) |
+| [Complet fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 273 Mo | 225 Mo | PC, mini-PC (par défaut) |
 | [Complet fp16](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr) | 136 Mo | 165 Mo | Mêmes réponses, moins de mémoire, plus lent |
 | **[Complet int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8)** | 69 Mo | 100 Mo | **Raspberry Pi** |
-| [Petit fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | 216 Mo | 320 Mo | PC, calcul plus rapide |
+| [Petit fp32](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | 216 Mo | 170 Mo | PC, calcul plus rapide |
 | [Petit fp16](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small) | 108 Mo | 140 Mo | Mêmes réponses que Petit fp32, plus lent |
 | [Petit int8](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small-int8) | 54 Mo | 90 Mo | Mémoire très limitée |
 
-La mémoire est celle que le chargement du modèle ajoute à Home Assistant, mesurée sur un PC et arrondie. Les fiches Hugging Face donnent des chiffres différents : elles comptent un programme entier avec ONNX Runtime, alors que l'intégration a son propre moteur de calcul.
+La mémoire est celle que le chargement du modèle ajoute à Home Assistant, mesurée sur un PC et arrondie. Pour les versions fp32, les trois quarts sont une simple lecture du fichier du modèle, que le système peut libérer s'il manque de place. Les fiches Hugging Face donnent des chiffres différents : elles comptent un programme entier avec ONNX Runtime, alors que l'intégration a son propre moteur de calcul.
 
 Sur un Raspberry Pi 4, une version int8 devrait répondre en 0,1 à 0,2 seconde par phrase. C'est une estimation faite sur processeur émulé, pas encore mesurée sur un vrai Pi.
 

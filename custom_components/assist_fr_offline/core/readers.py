@@ -94,7 +94,7 @@ def fmt_val(s):
         f = float(st)
         if u == "s" and f >= 60:
             return f"{int(f // 60)} min"
-        st = f"{f:.1f}".rstrip("0").rstrip(".") if abs(f) < 1000 else str(round(f))
+        st = decimal(f"{f:.1f}".removesuffix(".0")) if abs(f) < 1000 else str(round(f))
     except (TypeError, ValueError):
         return {"on": "oui", "off": "non", "unavailable": "indisponible", "unknown": "inconnu", "Online": "sur secteur", "OL": "sur secteur",
                 "On Battery": "SUR BATTERIE", "OB": "SUR BATTERIE", "Low Battery": "BATTERIE FAIBLE", "LB": "BATTERIE FAIBLE"}.get(st, st)
@@ -159,6 +159,16 @@ def others(total, shown, sep):
     """La fin d'une énumération trop longue : ce qui n'est pas cité est compté, jamais passé sous silence."""
     left = total - shown
     return f"{sep}et {left} autre{'s' * (left > 1)}" if left > 0 else ""
+
+
+def cited(names, shown, sep=", "):
+    """Les premiers noms, et combien il en reste."""
+    return sep.join(names[:shown]) + others(len(names), shown, " ")
+
+
+def decimal(value):
+    """Un nombre écrit à la française : « 20,5 »."""
+    return str(value).replace(".", ",")
 
 
 def alive(states, e):
@@ -234,8 +244,8 @@ def climate_or_sensor(text, intent, reg, states):
     dead = [e for e in asked if e not in sel and e.get("area") not in covered] if named or not sel else []
     dead = list(dict.fromkeys(label(reg, e, False) for e in dead))
     if not sel:
-        return f"{', '.join(dead[:12])} : capteur{'s' * (len(dead) > 1)} indisponible{'s' * (len(dead) > 1)}" + (f", {none}" if none else "")
-    tail = f", {', '.join(dead[:12])} indisponible{'s' * (len(dead) > 1)}" if dead else ""
+        return f"{cited(dead, 12)} : capteur{'s' * (len(dead) > 1)} indisponible{'s' * (len(dead) > 1)}" + (f", {none}" if none else "")
+    tail = f", {cited(dead, 12)} indisponible{'s' * (len(dead) > 1)}" if dead else ""
     tail += f", {none}" if none else ""
     areas_seen = [e.get("area") for e in sel]
     dup = len(set(areas_seen)) < len(areas_seen)
@@ -255,7 +265,7 @@ def outside_from_weather(dc, reg, states):
     for e in reg["all"]:
         attrs = states.get(e["entity_id"], {}).get("attributes", {})
         if e["domain"] == "weather" and attrs.get(what) is not None:
-            return f"Dehors, d'après la météo : {attrs[what]} {attrs.get('temperature_unit', unit) if what == 'temperature' else unit}"
+            return f"Dehors, d'après la météo : {decimal(attrs[what])} {attrs.get('temperature_unit', unit) if what == 'temperature' else unit}"
     return f"Aucun{' thermomètre' if what == 'temperature' else ' hygromètre'} extérieur exposé à Assist."
 
 
@@ -364,6 +374,9 @@ def security_parts(text, reg):
 
 
 def query_security(text, reg, states):
+    toks = tokens(text)
+    if asks_locked(text) and not things_asked(toks) and not any(t.startswith("alarm") for t in toks):
+        text += " serrure"  # « tout est verrouillé ? »
     replies, missing, seen = [], [], set()
     for part, place in security_parts(text, reg):
         found = place and security_devices(f"{part} {place}", reg, states) or security_devices(part, reg, states)
@@ -428,11 +441,8 @@ def security_devices(text, reg, states):
         best = max((s for s, _ in sc), default=0)
         if best >= 0.8:
             sel = [e for s, e in sc if s >= best - 0.05]
-    # appareils rangés dans une pièce d'abord (écarte souvent véhicules et doublons), puis ceux exposés à Assist
+    # appareils rangés dans une pièce d'abord, puis les autres : une fenêtre ouverte sans pièce doit être dite aussi
     sel.sort(key=lambda e: (e.get("area") is None, not e["exposed"]))
-    with_area = [e for e in sel if e.get("area") or e["domain"] in ("alarm_control_panel", "cover", "lock")]
-    if with_area:
-        sel = with_area
     if not sel:
         # un portail suivi par un simple capteur d'ouverture n'a pas la catégorie attendue, mais son nom le dit
         asked = {t for t in things_asked(toks) if t in SEC_NAMES} - ({"porte", "portes"} if garage_only else set())
@@ -458,8 +468,8 @@ def security_state(text, sel, reg, states):
         # beaucoup d'éléments : on ne cite que ce qui est ouvert / en alerte, plus l'alarme
         alarms = [e for e in sel if e["domain"] == "alarm_control_panel"]
         bad = [e for e in sel if e not in alarms and states[e["entity_id"]].get("state") in ("on", "open", "unlocked")]
-        parts = [f"{e['name']} : {sec_state(e, states[e['entity_id']])}" for e in alarms[:3]]
-        parts.append("Ouvert/alerte : " + (", ".join(e["name"] for e in bad[:5]) if bad else "rien"))
+        parts = [f"{e['name']} : {sec_state(e, states[e['entity_id']])}" for e in alarms]
+        parts.append("Ouvert/alerte : " + (cited([e["name"] for e in bad], 5) if bad else "rien"))
         return ". ".join(parts)
     return ". ".join(f"{e['name']} : {sec_state(e, states[e['entity_id']])}{since(states[e['entity_id']], reg.get('started'))}" for e in sel[:6]) + others(len(sel), 6, ", ")
 
@@ -514,6 +524,35 @@ def list_openings(text, want_on, asks_list, reg, states):
     return reply
 
 
+OPEN_WORDS = set("ouvert ouverte ouverts ouvertes ferme fermee fermes fermees".split())
+OPENING_DC = {"door", "window", "opening", "garage_door"}
+
+
+def asks_locked(text):
+    """« Tout est verrouillé ? », « tout est fermé à clé ? » : une question sur les serrures, même sans les nommer."""
+    return "verrouill" in norm(text) or bool({"cle", "clef"} & set(tokens(text)))
+
+
+def asks_open(text):
+    """Vrai si la question porte sur ce qui est ouvert ou fermé."""
+    return bool(OPEN_WORDS & set(tokens(text)))
+
+
+def asks_lit(text):
+    """Vrai si la question porte aussi sur ce qui est allumé ou éteint."""
+    return any(t.startswith(("allum", "etein")) for t in tokens(text))
+
+
+def open_sensors(text, area_ids, reg, states):
+    """Les capteurs de porte, de fenêtre et d'ouverture, dans les pièces dites s'il y en a."""
+    found = [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
+             and states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") in OPENING_DC]
+    if not area_ids:
+        return found
+    place = set(place_words(tokens(text), reg))  # rangé dans la pièce, ou nommé d'après elle
+    return [e for e in found if e.get("area") in area_ids or (place & ent_tokens(reg, e, states, False))]
+
+
 def noun_asked(text, common):
     """Le nom qui suit « quels » ou « combien de », s'il ne désigne rien de connu : « quelles plantes sont allumées »."""
     found = re.search(r"\b(?:quel(?:le)?s?|combien (?:de|d)) (?:(?:sont|est) )?(?:(?:les|la|le|l) )?([a-z]+)", norm(text))
@@ -535,20 +574,19 @@ def summary(reg, states):
             name = e["name"] if "alarme" in tokens(e["name"]) else f"Alarme {e['name']}"
             return f"{name} : {sec_state(e, states[e['entity_id']])}"
 
-        parts.append(", ".join(alarm(e) for e in alarms[:3]))
+        parts.append(", ".join(alarm(e) for e in alarms))
     opened = [e for e in reg["all"] if e["domain"] == "cover" and not e["technical"]
               and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("gate", "garage", "door")
               and states[e["entity_id"]].get("state") in ("open", "opening", "closing")]
-    opened += [e for e in reg["all"] if e["domain"] == "binary_sensor" and e.get("area") and not e["technical"]
+    opened += [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
               and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("door", "window", "garage_door", "opening")
               and states[e["entity_id"]].get("state") == "on"]
-    more = f" et {len(opened) - 5} autre{'s' * (len(opened) > 6)}" if len(opened) > 5 else ""
-    parts.append("Ouvert : " + (", ".join(e["name"] for e in opened[:5]) + more if opened else "rien"))
+    parts.append("Ouvert : " + (cited([e["name"] for e in opened], 5) if opened else "rien"))
     alerts = [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
               and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("smoke", "gas", "moisture", "carbon_monoxide")
               and states[e["entity_id"]].get("state") == "on"]
     if alerts:
-        parts.append("ALERTE : " + ", ".join(e["name"] for e in alerts[:3]))
+        parts.append("ALERTE : " + ", ".join(e["name"] for e in alerts))
     lights = [e for e in reg["entities"] if e["domain"] == "light" and states.get(e["entity_id"], {}).get("state") == "on"]
     parts.append(f"Lumières allumées : {len(lights)}")
     return ". ".join(parts)
@@ -593,7 +631,7 @@ def query_weather(text, reg, states, forecast_fn, now_fn):
             return txt
     txt = f"Météo : {WEATHER_FR.get(s.get('state'), s.get('state'))}"
     if a.get("temperature") is not None:
-        txt += f", {a['temperature']}{a.get('temperature_unit', '°C')}"
+        txt += f", {decimal(a['temperature'])}{a.get('temperature_unit', '°C')}"
     if a.get("humidity") is not None:
         txt += f", humidité {a['humidity']} %"
     return txt
@@ -677,7 +715,7 @@ def todo_list_reply(e, items_fn):
     items = [i for i in items_fn(e["entity_id"]) if i.get("status") != "completed"]
     if not items:
         return f"{e['name']} : vide"
-    return f"{e['name']} : " + ", ".join(i.get("summary", "?") for i in items[:15])
+    return f"{e['name']} : " + cited([i.get("summary", "?") for i in items], 15)
 
 
 def color_data(text):
@@ -689,17 +727,23 @@ def color_data(text):
     return {"rgb_color": c} if c else None
 
 
-def fan_pct(text, v):
-    """Vitesse en %. `v` est le nombre de la phrase, déjà séparé d'un numéro d'appareil."""
+def fan_pct(text, v, step=None):
+    """Vitesse en %. `v` est le nombre de la phrase, déjà séparé d'un numéro d'appareil ; `step`, le pas du ventilateur en %.
+
+    « Vitesse 2 » est la deuxième vitesse de l'appareil, sur trois s'il ne dit pas combien il en a. L'arrondi vers le bas est
+    celui de Home Assistant : 67 % serait déjà la troisième vitesse sur trois.
+    """
     nt = norm(text)
     if any(w in nt.split() for w in ("fond", "max", "maximum", "maxi")):
         return 100
     if any(w in nt.split() for w in ("min", "minimum", "mini", "doucement")):
         return 20
     if v is None:
-        return 66 if "moyen" in nt else None
-    if "vitesse" in nt and v <= 5 and "%" not in text:
-        return min(100, int(round(v * (100 / 3)))) if v <= 3 else int(v * 20)
+        return 66 if re.search(r"\bmoyen(ne)?\b", nt) else None
+    count = round(100 / step) if step else 3
+    count = count if count <= 10 else 3  # réglage continu, sans vitesses
+    if "vitesse" in nt and v <= max(count, 5) and "%" not in text:
+        return min(100, int(v * 100 // count))
     return int(min(v, 100))
 
 
@@ -888,4 +932,4 @@ def calendar_reply(text, reg, states, io):
             return st[8:10] + "/" + st[5:7]
         return (st[8:10] + "/" + st[5:7] + " " if lab in ("7 jours", None) else "") + st[11:16]
 
-    return "; ".join(f"{fmt(a)} {b}" for a, b in evs[:6])
+    return cited([f"{fmt(a)} {b}" for a, b in evs], 6, "; ")

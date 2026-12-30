@@ -129,7 +129,7 @@ def calls(out):
         # allumer, éteindre
         ("turn_on", "allume le salon", "light.turn_on", ["light.essai_salon", "light.essai_plafond"], {}),
         ("turn_on", "allume la cuisine et le salon", "light.turn_on", ["light.essai_salon", "light.essai_plafond", "light.essai_cuisine"], {}),
-        ("turn_off", "éteins tout", "light.turn_off", ["light.essai_salon", "light.essai_plafond", "light.essai_cuisine", "light.essai_bureau"], {}),
+        ("turn_off", "éteins tout", "light.turn_off", ["light.essai_salon", "light.essai_plafond", "light.essai_cuisine"], {}),
         ("turn_on", "allume la prise bureau", "switch.turn_on", ["switch.essai_bureau"], {}),
         ("turn_off", "éteins la télé", "media_player.turn_off", ["media_player.essai_tele"], {}),
         ("turn_off", "éteins la clim", "climate.turn_off", ["climate.essai_clim"], {}),
@@ -148,8 +148,8 @@ def calls(out):
         ("set_temperature", "mets la clim à 20,5 degrés", "climate.set_temperature", ["climate.essai_clim"], {"temperature": 20.5}),
         ("set_mode", "mets le radiateur de la chambre en auto", "climate.set_hvac_mode", ["climate.essai_radiateur"], {"hvac_mode": "auto"}),
         ("set_fan_speed", "mets le ventilateur à fond", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 100}),
-        ("set_fan_speed", "mets le ventilateur vitesse 2", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 67}),
-        ("set_fan_speed", "mets le ventilateur en vitesse 4", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 80}),
+        ("set_fan_speed", "mets le ventilateur vitesse 2", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 66}),
+        ("set_fan_speed", "mets le ventilateur en vitesse 4", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 100}),
         ("set_fan_speed", "mets le ventilateur à vitesse moyenne", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 66}),
         ("set_fan_speed", "ventilateur à 35 %", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 35}),
         ("set_fan_speed", "ventilateur au minimum", "fan.set_percentage", ["fan.essai_chambre"], {"percentage": 20}),
@@ -224,7 +224,7 @@ def test_sensitive_action_asks_first(intent, text, call, question) -> None:
         ("list_off", "quels volets sont fermés", "Volet de la cuisine"),
         ("list_off", "toutes les lumières sont éteintes ?", "Non, encore allumé ou ouvert : Lampe du salon, Lampe de la cuisine"),
         # capteurs
-        ("query_temperature", "quelle température", "Salon 20.5, Chambre 18"),
+        ("query_temperature", "quelle température", "Salon 20,5, Chambre 18"),
         ("query_temperature", "il fait combien dans la chambre", "Chambre : 18 °C"),
         ("query_humidity", "humidité du salon", "Salon : 45 %"),
         ("query_sensor", "co2 de la chambre", "CO2 chambre : 812 ppm"),
@@ -240,7 +240,7 @@ def test_sensitive_action_asks_first(intent, text, call, question) -> None:
         ("alarm_arm", "l'alarme est armée ?", "Centrale : désarmée"),
         ("unlock", "la serrure entrée est déverrouillée ?", "Serrure entrée : verrouillée"),
         # météo, présence, heure
-        ("query_weather", "quel temps fait-il", "Météo : partiellement nuageux, 12.3°C, humidité 70 %"),
+        ("query_weather", "quel temps fait-il", "Météo : partiellement nuageux, 12,3°C, humidité 70 %"),
         ("query_weather", "va-t-il pleuvoir aujourd'hui", "Aujourd'hui : ensoleillé, max 15°, min 5°"),
         ("query_weather", "quel temps demain", "Demain : pluie, max 11°, min 4°, pluie 80 %"),
         ("query_presence", "qui est là", "Zoé : à la maison, Tom : pas à la maison"),
@@ -415,7 +415,7 @@ def test_calendar_and_day_are_the_asked_ones(text, reply) -> None:
 
 def test_outside_is_not_a_room() -> None:
     text = "il fait combien dehors"
-    assert ask(text, "query_temperature")["reply"] == "Dehors, d'après la météo : 12.3 °C"
+    assert ask(text, "query_temperature")["reply"] == "Dehors, d'après la météo : 12,3 °C"
     assert ask("humidité extérieure", "query_humidity")["reply"] == "Dehors, d'après la météo : 70 %"
     no_weather = [x for x in HOUSE if x[0]["domain"] != "weather"]
     assert ask(text, "query_temperature", no_weather)["reply"] == "Aucun thermomètre extérieur exposé à Assist."
@@ -617,8 +617,8 @@ def test_hour_is_not_a_second_setting() -> None:
 @pytest.mark.parametrize(
     ("text", "reply"),
     [
-        ("quelle température dans le salon et la chambre", "Salon 20.5, Chambre 18"),
-        ("quelle température dans le salon et la cuisine", "Salon : 20.5 °C, pas de thermomètre pour Cuisine"),
+        ("quelle température dans le salon et la chambre", "Salon 20,5, Chambre 18"),
+        ("quelle température dans le salon et la cuisine", "Salon : 20,5 °C, pas de thermomètre pour Cuisine"),
         ("quelle température dans la cuisine", "Pas de thermomètre pour Cuisine."),
     ],
 )
