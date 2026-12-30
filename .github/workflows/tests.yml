@@ -86,6 +86,16 @@ jobs:
         continue-on-error: ${{ github.event_name != 'schedule' }}
         run: python -m pytest -q -p tests.deprecations
 
+      # Avant chaque publication seulement : les autres tests n'utilisent que de minuscules modèles.
+      - name: Comparer un vrai modèle à ONNX Runtime
+        if: matrix.homeassistant == 'derniere' && github.event_name == 'workflow_dispatch'
+        env:
+          ASSIST_FR_INT8: ${{ runner.temp }}/modele
+        run: |
+          python -m pip install --quiet --no-deps onnxruntime==1.32.0
+          python .github/scripts/modele.py petit-int8 "$ASSIST_FR_INT8"
+          python -m pytest -q tests/test_real_model.py
+
   # La nuit et avant chaque publication : une faille peut être annoncée sans que le code ait changé.
   failles:
     name: Failles connues des dépendances (pip-audit)

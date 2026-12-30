@@ -8,12 +8,12 @@ from homeassistant.components import conversation
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 
-from .core.resolver import norm
+from .core.words import ACCESS_CLASSES, norm
 from .snapshot import build_snapshot
 
 SENSITIVE_INTENTS = {"alarm_arm", "alarm_disarm", "lock", "unlock", "open"}  # reconnues, mais pas assez sûres pour agir
 SENSITIVE_DOMAINS = {"alarm_control_panel", "lock", "camera", "siren"}
-SENSITIVE_CLASSES = {"gate", "garage", "door"}
+SENSITIVE_CLASSES = set(ACCESS_CLASSES)
 
 
 def _values(result, slot: str) -> set[str]:

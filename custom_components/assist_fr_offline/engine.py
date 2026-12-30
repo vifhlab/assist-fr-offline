@@ -58,90 +58,97 @@ def _gelu(x: np.ndarray) -> np.ndarray:
     return np.float32(0.5) * x * (np.float32(1.0) + _erf(x * np.float32(0.7071067811865476)))
 
 
-def _layer_norm(x: np.ndarray, g: np.ndarray, b: np.ndarray, eps: float) -> np.ndarray:
-    m = x.mean(axis=-1, keepdims=True)
-    v = ((x - m) ** 2).mean(axis=-1, keepdims=True)
-    return (x - m) / np.sqrt(v + np.float32(eps)) * g + b
-
-
 class NumpyModel:
-    """Le réseau seul : identifiants de jetons en entrée, scores par intention en sortie."""
+    """Le réseau seul : identifiants de jetons en entrée, scores par intention en sortie.
+
+    Le déroulé du calcul est le même pour les trois moteurs. Fp16Model et Int8Model ne changent que la lecture des poids
+    et le produit par une matrice.
+    """
+
+    max_threads = MAX_THREADS
+    p: dict[str, np.ndarray]  # les poids, sans le préfixe « roberta. »
 
     def __init__(self, model_dir: str | Path) -> None:
         model_dir = Path(model_dir)
-        self.config = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
-        c = self.config
+        self.config = c = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
         self.layers = int(c["num_hidden_layers"])
         self.heads = int(c["num_attention_heads"])
-        self.eps = float(c.get("layer_norm_eps", 1e-5))
+        self.eps = np.float32(c.get("layer_norm_eps", 1e-5))
         self.pad = int(c.get("pad_token_id", 1))
         self.labels = [c["id2label"][str(i)] for i in range(len(c["id2label"]))]
         self._load(model_dir)
+        if len({k.split(".")[2] for k in self.p if k.startswith("encoder.layer.")}) != self.layers:
+            raise ValueError("les poids et config.json ne décrivent pas le même modèle")
+
+    # --- Ce qui dépend du format des poids ---
 
     def _load(self, model_dir: Path) -> None:
-        """Lit les poids : self.p (tous les tenseurs), self.prefix, self.w (matrices des couches, prêtes pour x @ W)."""
-        p = read_safetensors(model_dir / "model.safetensors")
-        self.p = p
-        self.prefix = "roberta." if any(k.startswith("roberta.") for k in p) else ""
-        # Transposées par une vue, sans copie : les poids restent dans le fichier, que le système relit à la demande.
-        self.w = {
-            name: v.T
-            for name, v in p.items()
-            if name.endswith(".weight") and v.ndim == 2 and "embeddings" not in name
-        }
+        """Lit les poids. Les matrices des couches sont rangées dans le sens du produit x @ W."""
+        self.p = {}
+        for name, v in read_safetensors(model_dir / "model.safetensors").items():
+            # Transposées par une vue, sans copie : les poids restent dans le fichier, que le système relit à la demande.
+            layer = name.endswith(".weight") and v.ndim == 2 and "embeddings" not in name
+            self.p[name.removeprefix("roberta.")] = v.T if layer else v
 
-    def _weight(self, name: str) -> np.ndarray:
-        """Matrice d'une couche dense, en float32, prête pour x @ W."""
-        return self.w[name]
+    def _prepare(self, x: np.ndarray):
+        """L'entrée d'une couche dense, dans la forme attendue par _product."""
+        return x
 
-    def _rows(self, name: str, index) -> np.ndarray:
+    def _product(self, x, role: str) -> np.ndarray:
+        """x @ W + b, pour une entrée déjà préparée."""
+        return x @ self.p[role + ".weight"] + self.p[role + ".bias"]
+
+    def _rows(self, name: str, index: np.ndarray) -> np.ndarray:
         """Lignes d'une table de plongements, en float32."""
-        return np.asarray(self.p[name][index])
+        return np.asarray(self.p[f"embeddings.{name}.weight"][index])
+
+    def _embed(self, ids: np.ndarray, positions: np.ndarray) -> np.ndarray:
+        return self._rows("word_embeddings", ids) + self._rows("position_embeddings", positions) + self._rows("token_type_embeddings", np.zeros_like(ids))
+
+    def _similarity(self, q: np.ndarray, k: np.ndarray) -> np.ndarray:
+        return (q @ k) * np.float32(1.0 / np.sqrt(q.shape[-1]))
+
+    _gelu = staticmethod(_gelu)
+
+    # --- Calcul ---
+
+    def _dense(self, x: np.ndarray, role: str) -> np.ndarray:
+        return self._product(self._prepare(x), role)
+
+    def _norm(self, x: np.ndarray, role: str) -> np.ndarray:
+        m = x.mean(axis=-1, keepdims=True)
+        v = ((x - m) ** 2).mean(axis=-1, keepdims=True)
+        return (x - m) / np.sqrt(v + self.eps) * self.p[role + ".weight"] + self.p[role + ".bias"]
+
+    def _attention(self, x: np.ndarray, layer: str) -> np.ndarray:
+        n, d = x.shape
+        shape = (n, self.heads, d // self.heads)
+        ready = self._prepare(x)  # une seule fois pour les trois projections
+        q = self._product(ready, layer + "attention.self.query").reshape(shape).transpose(1, 0, 2)
+        k = self._product(ready, layer + "attention.self.key").reshape(shape).transpose(1, 2, 0)
+        v = self._product(ready, layer + "attention.self.value").reshape(shape).transpose(1, 0, 2)
+        s = self._similarity(q, k)
+        s = s - s.max(axis=-1, keepdims=True)
+        np.exp(s, out=s)
+        s /= s.sum(axis=-1, keepdims=True)
+        return self._dense((s @ v).transpose(1, 0, 2).reshape(n, d), layer + "attention.output.dense")
 
     def logits(self, ids: list[int]) -> np.ndarray:
         """Scores bruts pour une phrase déjà découpée en identifiants."""
-        p, pre, w = self.p, self.prefix, self._weight
         ids_a = np.asarray(ids, dtype=np.int64)
-        n = len(ids_a)
         # Positions à la façon RoBERTa : pad + 1, pad + 2, ... (aucun remplissage ici).
-        pos = np.arange(self.pad + 1, self.pad + 1 + n)
-        e = pre + "embeddings."
-        x = (
-            self._rows(e + "word_embeddings.weight", ids_a)
-            + self._rows(e + "position_embeddings.weight", pos)
-            + self._rows(e + "token_type_embeddings.weight", 0)
-        )
-        x = _layer_norm(x, p[e + "LayerNorm.weight"], p[e + "LayerNorm.bias"], self.eps)
-        d = x.shape[-1]
-        h = self.heads
-        dh = d // h
-        scale = np.float32(1.0 / np.sqrt(dh))
+        x = self._norm(self._embed(ids_a, np.arange(self.pad + 1, self.pad + 1 + len(ids_a))), "embeddings.LayerNorm")
         for i in range(self.layers):
-            b = f"{pre}encoder.layer.{i}."
-            q = x @ w(b + "attention.self.query.weight") + p[b + "attention.self.query.bias"]
-            k = x @ w(b + "attention.self.key.weight") + p[b + "attention.self.key.bias"]
-            v = x @ w(b + "attention.self.value.weight") + p[b + "attention.self.value.bias"]
-            q = q.reshape(n, h, dh).transpose(1, 0, 2)
-            k = k.reshape(n, h, dh).transpose(1, 2, 0)
-            v = v.reshape(n, h, dh).transpose(1, 0, 2)
-            s = (q @ k) * scale
-            s = s - s.max(axis=-1, keepdims=True)
-            np.exp(s, out=s)
-            s /= s.sum(axis=-1, keepdims=True)
-            a = (s @ v).transpose(1, 0, 2).reshape(n, d)
-            a = a @ w(b + "attention.output.dense.weight") + p[b + "attention.output.dense.bias"]
-            x = _layer_norm(a + x, p[b + "attention.output.LayerNorm.weight"], p[b + "attention.output.LayerNorm.bias"], self.eps)
-            f = _gelu(x @ w(b + "intermediate.dense.weight") + p[b + "intermediate.dense.bias"])
-            f = f @ w(b + "output.dense.weight") + p[b + "output.dense.bias"]
-            x = _layer_norm(f + x, p[b + "output.LayerNorm.weight"], p[b + "output.LayerNorm.bias"], self.eps)
+            layer = f"encoder.layer.{i}."
+            x = self._norm(self._attention(x, layer) + x, layer + "attention.output.LayerNorm")
+            f = self._dense(self._gelu(self._dense(x, layer + "intermediate.dense")), layer + "output.dense")
+            x = self._norm(f + x, layer + "output.LayerNorm")
         # Tête RoBERTa : jeton <s>, couche dense, tanh, projection.
-        t = np.tanh(x[0] @ w("classifier.dense.weight") + p["classifier.dense.bias"])
-        return t @ w("classifier.out_proj.weight") + p["classifier.out_proj.bias"]
+        return self._dense(np.tanh(self._dense(x[0], "classifier.dense")), "classifier.out_proj")
 
     def probabilities(self, ids: list[int]) -> np.ndarray:
         z = self.logits(ids).astype(np.float64)
-        z -= z.max()
-        e = np.exp(z)
+        e = np.exp(z - z.max())
         return e / e.sum()
 
 
@@ -183,7 +190,7 @@ class NumpyClassifier:
         ids = [int(i) for i in self.tokenizer.encode(text).ids][: self.max_tokens]
         with self._lock:
             if self._threads is not None:
-                with self._threads.limit(limits=getattr(self.model, "max_threads", MAX_THREADS)):
+                with self._threads.limit(limits=self.model.max_threads):
                     p = self.model.probabilities(ids)
             else:
                 p = self.model.probabilities(ids)

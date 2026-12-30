@@ -5,7 +5,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from . import AssistFrConfigEntry
+from .runtime import AssistFrConfigEntry
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AssistFrConfigEntry) -> dict[str, Any]:

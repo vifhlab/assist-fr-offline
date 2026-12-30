@@ -8,7 +8,9 @@ bruit dans la rue ») est ignoré.
 """
 import re
 
-from .resolver import MODES, STOP, TYPE_ALSO, TYPE_OF, floor_tokens, floor_words, tok_match, tokens
+from .places import floor_tokens, floor_words
+from .resolver import MODES
+from .words import STOP, TYPE_ALSO, TYPE_OF, names_of, tok_match, tokens
 
 LINK = set("de du des d dans ds a au aux sur sous chez en vers devant derriere cote pres entre".split())
 ARTICLES = set("le la les l un une ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs".split())
@@ -67,7 +69,7 @@ def _command_tokens(text, hints=()):
         typed = any(t in TYPE_OF or t in hints for t in toks)
         if not typed and not (toks and toks[0] in LINK and len(toks) <= 5):
             continue
-        if seen and not (toks[0] in LINK):
+        if seen and toks[0] not in LINK:
             continue  # « ferme le volet, la lumière me gêne »
         for i, word in enumerate(toks):
             # « s'il te plaît » n'est pas une explication
@@ -92,8 +94,8 @@ def unknown_words(text, entities, areas, extra=(), question=False, hints=()):
     `hints` : les mots qui tiennent lieu d'appareil (« température » dans « règle la température de la véranda »).
     """
     toks = _command_tokens(text, hints)
-    named = [{t for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)} for e in entities]
-    places = {t for a in areas for n in [a["name"], *a.get("aliases", [])] for t in tokens(n)}
+    named = [{t for n in names_of(e) for t in tokens(n)} for e in entities]
+    places = {t for a in areas for n in names_of(a) for t in tokens(n)}
     floors = {t for a in areas if a.get("floor") for n in floor_words(a["floor"]) for t in n}
     domains = {e["domain"] for e in entities}
 

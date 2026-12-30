@@ -1,7 +1,7 @@
 """La phrase dite après chaque action : elle nomme l'action, l'appareil et la valeur."""
 import pytest
 
-from custom_components.assist_fr_offline.core.brain import ACTION_SERVICE
+from custom_components.assist_fr_offline.core.actions import ACTION_SERVICE
 from custom_components.assist_fr_offline.core.readers import ARM_MODES, COLORS
 from custom_components.assist_fr_offline.core.speech import _pattern, say
 

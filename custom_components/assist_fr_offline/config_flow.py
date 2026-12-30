@@ -27,7 +27,6 @@ from .const import (
     model_spec,
     model_versions,
 )
-
 from .http import async_download_link
 from .missed import MissedLog
 

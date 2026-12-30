@@ -37,13 +37,12 @@ class FakeClassifier:
 @pytest.fixture
 def fake_model(monkeypatch):
     """Remplace le téléchargement et le calcul du modèle par un classifieur de test."""
-    from custom_components.assist_fr_offline import download
-    import custom_components.assist_fr_offline as integ
+    from custom_components.assist_fr_offline import download, runtime
 
     async def ensure(hass, model, on_previous=None, version=None):
         return download.model_dir(hass, model)
 
-    monkeypatch.setattr(integ, "async_ensure_model", ensure)
+    monkeypatch.setattr(runtime, "async_ensure_model", ensure)
     monkeypatch.setattr(engine, "NumpyClassifier", FakeClassifier)
     FakeClassifier.table = {}
     return FakeClassifier

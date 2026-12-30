@@ -9,12 +9,11 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMockResponse
 
+from custom_components.assist_fr_offline import const, download, engine
+from custom_components.assist_fr_offline.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-
-from custom_components.assist_fr_offline import const, download, engine
-from custom_components.assist_fr_offline.diagnostics import async_get_config_entry_diagnostics
 
 DOMAIN = const.DOMAIN
 OLD = {"config.json": b"ancien", "tokenizer.json": b"commun", "model.safetensors": b"\x00" * 1000}

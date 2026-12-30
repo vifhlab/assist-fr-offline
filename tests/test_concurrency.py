@@ -9,13 +9,12 @@ import numpy as np
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from homeassistant.core import HomeAssistant
-from homeassistant.setup import async_setup_component
-
 from custom_components.assist_fr_offline import engine
 from custom_components.assist_fr_offline.const import DOMAIN
 from custom_components.assist_fr_offline.engine_fp16 import Fp16Model
 from custom_components.assist_fr_offline.engine_int8 import Int8Model
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -68,11 +67,11 @@ async def _start(hass: HomeAssistant) -> None:
 
 async def test_engine_is_loaded_outside_the_event_loop(hass: HomeAssistant, fake_model, monkeypatch) -> None:
     """L'import du moteur et la lecture du modèle se font tous les deux dans un fil d'exécution."""
-    import custom_components.assist_fr_offline as integ
+    from custom_components.assist_fr_offline import runtime
 
     seen = []
-    load = integ._load_classifier
-    monkeypatch.setattr(integ, "_load_classifier", lambda *args: (seen.append(threading.get_ident()), load(*args))[1])
+    load = runtime._load_classifier
+    monkeypatch.setattr(runtime, "_load_classifier", lambda *args: (seen.append(threading.get_ident()), load(*args))[1])
     await _start(hass)
     assert seen and threading.get_ident() not in seen
 

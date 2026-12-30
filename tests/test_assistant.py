@@ -2,12 +2,11 @@
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.assist_fr_offline.const import DATA_ASSISTANT, DOMAIN
 from homeassistant.components import assist_pipeline, stt, tts
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
-
-from custom_components.assist_fr_offline.const import DATA_ASSISTANT, DOMAIN
 
 NAME = "Assist FR hors ligne"
 

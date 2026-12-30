@@ -3,11 +3,12 @@ et construction des actions simples hors résolveur (scènes, couleurs, ventilat
 
 Aucune donnée personnelle : tout vient du registre et des états de Home Assistant à l'exécution.
 """
+from datetime import UTC, datetime, timedelta
 import re
-from datetime import datetime, timedelta, timezone
 
-from .resolver import phrase_score, STOP, find_areas, find_places, floor_tokens, floor_words, norm, tok_match, tokens
+from .places import find_areas, find_places, floor_tokens, floor_words
 from .unknown import ARTICLES, COMMON, LINK, as_written
+from .words import ACCESS_CLASSES, STOP, names_of, norm, phrase_score, tok_match, tokens
 
 READ_STOP = STOP | set("""quel quelle quels quelles combien niveau valeur pourcentage taux donne dis moi montre affiche
  c est ca y a t il elle ils elles on actuel actuelle actuellement maintenant en ce moment etat statut svp stp mon ma mes notre nos
@@ -109,7 +110,7 @@ def since(s, started=None):
         return ""
     if started and t < datetime.fromisoformat(started) + STARTUP:
         return ""
-    m = int((datetime.now(timezone.utc) - t).total_seconds() // 60)
+    m = int((datetime.now(UTC) - t).total_seconds() // 60)
     if m < 1:
         return ""
     if m < 60:
@@ -124,7 +125,7 @@ def area_name(reg, aid):
 
 
 def ent_tokens(reg, e, states, extra=True):
-    words = [e["name"]] + e.get("aliases", [])
+    words = names_of(e)
     an = area_name(reg, e.get("area"))
     if an:
         words.append(an)
@@ -344,7 +345,7 @@ def not_found(names):
 def place_words(toks, reg):
     """Les mots du nom des pièces citées, sauf une pièce qui porte le nom de la chose demandée (« garage »)."""
     ids, floor, _ = find_places(toks, reg["areas"])
-    words = {t for a in reg["areas"] if a["id"] in ids for n in [a["name"], *a.get("aliases", [])] for t in tokens(n) if t not in STOP}
+    words = {t for a in reg["areas"] if a["id"] in ids for n in names_of(a) for t in tokens(n) if t not in STOP}
     if floor:
         words |= {t for a in reg["areas"] if a["id"] in ids and a.get("floor") for n in floor_words(a["floor"]) for t in n}
     return [] if words <= set(things_asked(toks)) else [t for t in toks if any(tok_match(w, f) for w in words for f in floor_tokens([t]))]
@@ -451,7 +452,7 @@ def security_devices(text, reg, states):
             if on_lock:
                 return e["domain"] == "lock"
             if e["domain"] == "cover":
-                return states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") in (None, "door", "gate", "garage")
+                return states.get(e["entity_id"], {}).get("attributes", {}).get("device_class") in (None, *ACCESS_CLASSES)
             return kind(e) in ("door", "opening", "garage_door", "lock")
 
         sel = [e for e in reg["all"] if not e["technical"] and opens(e) and asked & set(tokens(e["name"]))]
@@ -576,7 +577,7 @@ def summary(reg, states):
 
         parts.append(", ".join(alarm(e) for e in alarms))
     opened = [e for e in reg["all"] if e["domain"] == "cover" and not e["technical"]
-              and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("gate", "garage", "door")
+              and states[e["entity_id"]].get("attributes", {}).get("device_class") in ACCESS_CLASSES
               and states[e["entity_id"]].get("state") in ("open", "opening", "closing")]
     opened += [e for e in reg["all"] if e["domain"] == "binary_sensor" and not e["technical"]
               and states[e["entity_id"]].get("attributes", {}).get("device_class") in ("door", "window", "garage_door", "opening")
@@ -647,7 +648,7 @@ def someone_else(text, people):
     """Les mots qui désignent une personne que la maison ne suit pas."""
     said = " ".join(tokens(text)) + " "
     found = WHERE_IS.search(said) or IS_THERE.search(said)
-    known = {t for e in people for n in [e["name"], *e.get("aliases", [])] for t in tokens(n)}
+    known = {t for e in people for n in names_of(e) for t in tokens(n)}
     said = found[1].split() if found else []
     if ANYONE & set(said):
         return []
@@ -660,13 +661,13 @@ def query_presence(text, reg, states):
     if not ps:
         return "Je n'ai trouvé aucune personne suivie."
     qt = query_tokens(text)
-    sc = [(max(score(qt, set(tokens(n))) for n in [e["name"], *e.get("aliases", [])]), e) for e in ps]
+    sc = [(max(score(qt, set(tokens(n))) for n in names_of(e)), e) for e in ps]
     named = [e for s, e in sc if s >= 0.9]
     sel = named or ps
     lost = " ni ".join(f"« {as_written(t, text)} »" for t in someone_else(text, ps))
     if lost:
         toks = tokens(text)
-        sel = [e for e in ps if any(tok_match(t, k) for n in [e["name"], *e.get("aliases", [])] for k in tokens(n) for t in toks)]
+        sel = [e for e in ps if any(tok_match(t, k) for n in names_of(e) for k in tokens(n) for t in toks)]
 
     def where(st):
         return {**NO_STATE, "home": "à la maison", "not_home": "pas à la maison"}.get(st, st)
@@ -752,7 +753,7 @@ def match_named(text, cands, reg, states):
                                                        "lancer", "execute", "executer", "demarre", "demarrer", "mets", "passe")]
     if not qt:
         return []
-    sc = [(score(qt, set().union(*[set(tokens(n)) for n in [e["name"]] + e.get("aliases", [])])), e) for e in cands]
+    sc = [(score(qt, set().union(*[set(tokens(n)) for n in names_of(e)])), e) for e in cands]
     best = max((s for s, _ in sc), default=0)
     # le nom doit couvrir l'essentiel de la demande : au plus un mot de la phrase sans correspondance
     if best < 0.8 or best < len(qt) - 1 or best < 0.6 * len(qt):
@@ -779,7 +780,7 @@ def alarm_named(text, panels):
     mode, code) est sans effet. Sans nom retrouvé, ou s'il y en a plusieurs, on demande laquelle.
     """
     toks = tokens(text)
-    names = {e["entity_id"]: [e["name"], *e.get("aliases", [])] for e in panels}
+    names = {e["entity_id"]: names_of(e) for e in panels}
     shared = set.intersection(*({t for n in ns for t in tokens(n)} for ns in names.values()))
     own = {eid: [" ".join(t for t in tokens(n) if t not in shared) for n in ns] for eid, ns in names.items()}
     return [e for e in panels if any(phrase_score(n, toks) >= 0.8 for n in own[e["entity_id"]])]
@@ -798,7 +799,7 @@ def alarm_plan(text, intent, reg, states, out):
     exp = [e for e in reg["all"] if e["domain"] == "alarm_control_panel" and e["exposed"]]
     toks = tokens(text)
     # le nom entier d'une centrale vaut le mot « alarme » : « active vigie jardin ». Un nom d'un seul mot est trop vague
-    called = any(phrase_score(n, toks) >= 0.8 for e in exp for n in [e["name"], *e.get("aliases", [])] if len(tokens(n)) > 1)
+    called = any(phrase_score(n, toks) >= 0.8 for e in exp for n in names_of(e) if len(tokens(n)) > 1)
     if not called and not re.search(r"\b(alarme|alarmes|surveillance|securite|protection|centrale|sirene|sirenes|arme|armer|armes|desarme|desarmer|desarmes)\b", t):
         out["reason"] = "alarme non nommée"
         return out
@@ -900,7 +901,7 @@ def calendar_reply(text, reg, states, io):
 
     def called(e):
         """Le nom de l'agenda est dans la phrase, sans compter « agenda » ou « calendrier »."""
-        names = (" ".join(t for t in tokens(n) if t not in ("agenda", "calendrier")) for n in [e["name"], *e.get("aliases", [])])
+        names = (" ".join(t for t in tokens(n) if t not in ("agenda", "calendrier")) for n in names_of(e))
         return any(phrase_score(n, said) >= 0.8 for n in names)
 
     sel = [e for e in exp if called(e)] or exp
@@ -917,11 +918,7 @@ def calendar_reply(text, reg, states, io):
     else:
         start, end, lab = now, day0 + timedelta(days=1), "aujourd'hui"
     res = io.calendar_events([e["entity_id"] for e in sel], start.isoformat(), end.isoformat())
-    evs = []
-    for v in res.values():
-        for ev in (v or {}).get("events", []):
-            evs.append((ev.get("start", ""), ev.get("summary", "?")))
-    evs.sort()
+    evs = sorted((ev.get("start", ""), ev.get("summary", "?")) for v in res.values() for ev in (v or {}).get("events", []))
     if lab is None:
         evs = evs[:1]
     if not evs:

@@ -5,7 +5,7 @@ le salon et la cuisine seraient allumés. Mieux vaut ne rien faire et le dire.
 """
 import re
 
-from .resolver import norm, tokens
+from .words import norm, tokens
 
 # Un verbe par ligne, à l'impératif puis à l'infinitif, sans accents
 VERBS = {form: forms.split()[0] for forms in (

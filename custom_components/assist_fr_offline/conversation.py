@@ -12,11 +12,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import AssistFrConfigEntry, Runtime
 from .const import CONFIRM_DELAY, DOMAIN
-from .core.resolver import norm
 from .core.speech import say
+from .core.words import norm
 from .handover import async_ask_home_assistant
+from .runtime import AssistFrConfigEntry, Runtime
 from .snapshot import ASSISTANT
 
 # Réponse entière à une demande de confirmation : « oui », « ok vas-y », « non merci »… Toute autre phrase annule la demande.
