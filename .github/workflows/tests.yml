@@ -77,8 +77,9 @@ jobs:
           pip install -r "$RUNNER_TEMP/requirements.txt" -c "$RUNNER_TEMP/constraints.txt"
       - name: Contrôler le code (ruff)
         run: ruff check .
+      # Échoue aussi quand les tests exécutent moins de 95 % du code (voir pyproject.toml).
       - name: Lancer les tests
-        run: pytest -q
+        run: pytest -q --cov
       # Sur la dernière version stable seulement : une annonce faite dans une bêta peut encore changer.
       # Seul le test de nuit échoue. Avant une publication, ce n'est qu'un avis : rien n'est encore cassé.
       - name: Repérer ce qui sera bientôt retiré

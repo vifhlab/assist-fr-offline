@@ -34,8 +34,10 @@ Une faille de sécurité ne se signale pas par un ticket public : voir [SECURITY
 
    ```bash
    ruff check .
-   pytest -q
+   pytest -q --cov
    ```
+
+   Les tests doivent exécuter au moins 95 % du code, sinon la commande échoue.
 
 5. Ajouter un test pour ce qui change, et mettre à jour le README et [CHANGELOG.md](CHANGELOG.md) si le comportement change.
 

@@ -8,6 +8,17 @@ addopts = "-p no:respx"
 pythonpath = ["."]
 testpaths = ["tests"]
 
+[tool.coverage.run]
+source = ["custom_components/assist_fr_offline"]
+branch = true
+
+[tool.coverage.report]
+# Si les tests exécutent moins que cette part du code, `pytest --cov` échoue.
+fail_under = 95
+precision = 1
+show_missing = true
+skip_covered = true
+
 [tool.ruff]
 # Le Python de la plus ancienne version de Home Assistant acceptée (hacs.json).
 target-version = "py313"
