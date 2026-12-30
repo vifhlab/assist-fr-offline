@@ -18,7 +18,6 @@ import re
 import subprocess
 import sys
 import tempfile
-from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "custom_components" / "assist_fr_offline" / "manifest.json"
@@ -29,8 +28,9 @@ IGNORED: list[str] = []
 def installed(requirements: list[str], version: str, folder: Path) -> tuple[list[str], set[str]]:
     """Ce que pip installerait dans cette version de Home Assistant, « nom==version », et ce qu'elle fige elle-même."""
     constraints, report = folder / "constraints.txt", folder / "report.json"
-    with urlopen(CONSTRAINTS.format(version), timeout=60) as answer:
-        constraints.write_bytes(answer.read())
+    # curl réessaie quand GitHub refuse un moment (429)
+    url = CONSTRAINTS.format(version)
+    subprocess.run(["curl", "-fsSL", "--retry", "8", "--retry-max-time", "300", "-o", constraints, url], check=True)
     subprocess.run(
         [sys.executable, "-m", "pip", "install", "--quiet", "--dry-run", "--ignore-installed", "--report", report, "-c", constraints, *requirements],
         check=True,
