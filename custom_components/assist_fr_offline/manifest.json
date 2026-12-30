@@ -1,6 +1,6 @@
 {
   "domain": "assist_fr_offline",
-  "name": "Assist FR hors ligne",
+  "name": "Zélie",
   "after_dependencies": [
     "assist_pipeline",
     "stt",

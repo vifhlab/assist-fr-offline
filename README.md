@@ -1,11 +1,13 @@
-# Assist FR hors ligne
+# Zélie
 
 [![Tests](https://github.com/vifhlab/assist-fr-offline/actions/workflows/tests.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/tests.yml)
 [![Validation](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml/badge.svg)](https://github.com/vifhlab/assist-fr-offline/actions/workflows/validate.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vifhlab)
 
-**Commander Home Assistant en français, à la voix ou à l'écrit, sans Internet, grâce à un mini modèle d'IA.**
+**Zélie, le français pour Home Assistant : commander sa maison à la voix ou à l'écrit, sans Internet, grâce à un mini modèle d'IA.**
+
+*S'appelait « Assist FR hors ligne » jusqu'à la version 0.6.4.*
 
 ![Deux conversations dans Assist. À gauche : « il fait trop sombre dans le salon » allume la lampe, « monte le chauffage » règle le thermostat sur 21 °C, le pain est ajouté à la liste de courses, la fenêtre ouverte est nommée. À droite : l'agent demande confirmation avant d'ouvrir le portail et de déverrouiller la porte d'entrée.](docs/exemples.png)
 
@@ -22,13 +24,13 @@
 
 D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Les grandes IA généralistes, comme ChatGPT, s'en sortent mieux, mais elles demandent un service en ligne ou une machine puissante.
 
-Assist FR hors ligne se place entre les deux, avec une petite IA entraînée uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : il ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne sort pas non plus de la maison.
+Zélie se place entre les deux, avec une petite IA entraînée uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : elle ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne sort pas non plus de la maison.
 
 > **In English:** a Home Assistant custom integration that understands typed or transcribed voice commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
 Elle ajoute trois choses à Home Assistant :
 
-- un **agent de conversation** (« Assist FR hors ligne »), à choisir dans un assistant vocal ou textuel d'Assist ;
+- un **agent de conversation** (« Zélie »), à choisir dans un assistant vocal ou textuel d'Assist ;
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
@@ -72,7 +74,7 @@ Il faut Home Assistant 2025.12 ou plus récent.
 ### Par le Marketplace (Home Assistant 2026.11 ou plus récent)
 
 1. Ouvrir Paramètres > Marketplace.
-2. Chercher « Assist FR hors ligne ».
+2. Chercher « Zélie ».
 3. L'installer, puis redémarrer Home Assistant.
 
 Ce bouton ouvre directement sa page dans le Marketplace de votre Home Assistant :
@@ -81,7 +83,7 @@ Ce bouton ouvre directement sa page dans le Marketplace de votre Home Assistant 
 
 ### Par HACS (Home Assistant 2025.12 à 2026.10)
 
-Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Y chercher « Assist FR hors ligne », l'installer, puis redémarrer Home Assistant.
+Avant la 2026.11, le Marketplace n'est pas intégré à Home Assistant : il faut avoir installé [HACS](https://www.hacs.xyz/). Y chercher « Zélie », l'installer, puis redémarrer Home Assistant.
 
 Ce bouton ouvre directement sa page dans HACS :
 
@@ -100,7 +102,7 @@ L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.
 
 [![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
-Paramètres > Appareils et services > Ajouter une intégration > « Assist FR hors ligne ». Six réglages :
+Paramètres > Appareils et services > Ajouter une intégration > « Zélie ». Six réglages :
 
 | Réglage | Valeur par défaut | Rôle |
 | --- | --- | --- |
@@ -119,9 +121,11 @@ Une fois ajoutée, sa page dans Home Assistant montre le modèle en service :
 
 <img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : version 0.6.3, modèle actif Complet int8, version 1.1." width="600">
 
-L'intégration ajoute ensuite un assistant « Assist FR hors ligne » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
+L'intégration ajoute ensuite un assistant « Zélie » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 
-Pour garder un assistant existant, y choisir « Assist FR hors ligne » comme agent de conversation.
+Pour garder un assistant existant, y choisir « Zélie » comme agent de conversation.
+
+Installée avant le changement de nom, l'intégration garde ses réglages et ses anciens noms : l'assistant s'appelle toujours « Assist FR hors ligne » et l'agent `conversation.assist_fr_hors_ligne`. Rien n'est à refaire, et les automatisations continuent de marcher. Pour voir « Zélie » partout, renommer l'intégration dans Appareils et services et l'assistant dans Assistants vocaux.
 
 ## Les façons de l'utiliser
 
@@ -130,7 +134,7 @@ Le modèle, le choix des appareils et les refus sont les mêmes partout. Ce qui 
 | | Assist (fenêtre, application, voix) | Automatisation avec `conversation.process` | Automatisation avec `assist_fr_offline.process` |
 | --- | --- | --- | --- |
 | Pour quoi | L'usage de tous les jours | Envoyer une phrase et renvoyer la réponse, depuis une messagerie par exemple | Savoir ce qui serait fait, ou garder la main sur l'exécution |
-| Ce qu'il faut régler | Choisir l'assistant « Assist FR hors ligne », ou le définir comme préféré | `agent_id: conversation.assist_fr_hors_ligne` | Rien |
+| Ce qu'il faut régler | Choisir l'assistant « Zélie », ou le définir comme préféré | `agent_id: conversation.zelie` | Rien |
 | Agit | Oui | Oui | Seulement avec `execute: true` |
 | Demande confirmation avant une action sensible | Oui | Oui, avec le même `conversation_id` pour la réponse | Non, mais rend la question à poser |
 | Peut passer la main à Home Assistant | Oui, avec l'option | Oui, avec l'option | Non, à faire dans l'automatisation |
@@ -141,7 +145,7 @@ L'action `conversation.process` ne suit pas l'assistant préféré : sans `agent
 action: conversation.process
 data:
   text: "{{ phrase }}"
-  agent_id: conversation.assist_fr_hors_ligne
+  agent_id: conversation.zelie
   conversation_id: "{{ conversation }}"  # facultatif : le même d'une phrase à l'autre, pour pouvoir répondre « oui »
 response_variable: reponse
 ```

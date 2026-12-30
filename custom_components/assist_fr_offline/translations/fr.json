@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Assist FR hors ligne",
+        "title": "Zélie",
         "description": "Le modèle est téléchargé une fois depuis Hugging Face, puis tout fonctionne sans Internet.",
         "data": {
           "model": "Modèle",
@@ -63,11 +63,11 @@
   },
   "issues": {
     "model_unavailable": {
-      "title": "Assist FR hors ligne : modèle indisponible",
+      "title": "Zélie : modèle indisponible",
       "description": "Le modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nSi la connexion ou le serveur est en cause, un nouvel essai a lieu toutes les heures. Pour ne pas attendre, recharge l'intégration. Sans Internet, copie les fichiers du modèle ({files}) dans le dossier `{folder}` puis recharge l'intégration."
     },
     "model_update_failed": {
-      "title": "Assist FR hors ligne : nouveau modèle pas encore installé",
+      "title": "Zélie : nouveau modèle pas encore installé",
       "description": "Le nouveau modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nLe modèle précédent reste en service. Si la connexion ou le serveur est en cause, un nouvel essai a lieu toutes les heures. Pour ne pas attendre, recharge l'intégration. Sans Internet, copie les fichiers du nouveau modèle ({files}) dans le dossier `{folder}` puis recharge l'intégration."
     }
   },

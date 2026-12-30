@@ -59,7 +59,7 @@ def test_two_models_at_the_same_time() -> None:
 async def _start(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
-    entry = MockConfigEntry(domain=DOMAIN, title="Assist FR hors ligne")
+    entry = MockConfigEntry(domain=DOMAIN, title="Zélie")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)

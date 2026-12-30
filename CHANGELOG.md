@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Modifié
+
+- L'intégration s'appelle maintenant **Zélie**, au lieu de « Assist FR hors ligne ». Seul le nom affiché change : l'identifiant `assist_fr_offline`, les actions et les réglages restent les mêmes. Sur une installation existante, l'assistant et l'agent `conversation.assist_fr_hors_ligne` gardent leur nom, et les automatisations continuent de marcher. Sur une nouvelle installation, l'agent est `conversation.zelie`.
+
 ## [0.6.4] - 2026-12-30
 
 Essayée d'abord en version bêta, 0.6.4-beta.1.

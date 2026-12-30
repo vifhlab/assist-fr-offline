@@ -1,4 +1,4 @@
-"""Constantes de l'intégration Assist FR hors ligne."""
+"""Constantes de l'intégration Zélie."""
 from __future__ import annotations
 
 DOMAIN = "assist_fr_offline"
