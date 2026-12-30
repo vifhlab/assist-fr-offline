@@ -27,6 +27,14 @@ def test_int8_matches_onnxruntime() -> None:
         assert abs(model.probabilities(row["ids"]).sum() - 1.0) < 1e-9
 
 
+def test_int8_large_layers_are_summed_by_slices() -> None:
+    """Une couche trop large pour des entiers exacts en float32 est calculée par tranches : même réponse."""
+    model, sliced = Int8Model(MINI), Int8Model(MINI)
+    sliced.chunk = dict.fromkeys(sliced.chunk, 5)
+    for row in json.loads((MINI / "reference.json").read_text()):
+        np.testing.assert_allclose(sliced.logits(row["ids"]), model.logits(row["ids"]), rtol=1e-6)
+
+
 def test_int8_weights_stay_int8() -> None:
     """Les matrices restent des vues int8 sur le fichier : rien n'est converti en float32 au chargement."""
     p = read_onnx_int8(MINI / ONNX_FILE)

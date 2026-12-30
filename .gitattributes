@@ -4,3 +4,4 @@
 # Fichiers binaires : jamais convertis ni comparés ligne à ligne.
 *.png binary
 *.onnx binary
+*.safetensors binary
