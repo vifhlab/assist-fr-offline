@@ -1,0 +1,38 @@
+name: Alertes de sécurité
+
+# GitHub n'envoie pas de mail pour les alertes de son analyse du code (CodeQL). Ce contrôle échoue chaque matin tant
+# qu'il en reste une ouverte, et GitHub envoie alors son mail habituel d'échec.
+# Les journaux sont publics, pas les alertes : ils disent seulement combien il y en a, jamais lesquelles.
+
+on:
+  schedule:
+    - cron: "27 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-gx65ad]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  analyse-du-code:
+    name: Aucune alerte ouverte (CodeQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      security-events: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Une alerte corrigée ou écartée n'est plus ouverte. Une liste illisible fait échouer le contrôle aussi.
+          ouvertes="$(gh api "repos/$GH_REPO/code-scanning/alerts?state=open&per_page=100" --jq length)"
+          if [ "$ouvertes" != 0 ]; then
+            echo "::error::Alertes de sécurité ouvertes : $ouvertes. Voir https://github.com/$GH_REPO/security/code-scanning"
+            exit 1
+          fi
+          echo "Aucune alerte de sécurité ouverte." >> "$GITHUB_STEP_SUMMARY"
