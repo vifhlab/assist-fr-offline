@@ -6,7 +6,7 @@ body:
     id: besoin
     attributes:
       label: Le besoin
-      description: Ce que vous voudriez pouvoir faire, avec des exemples de phrases si c'est une nouvelle intention.
+      description: Ce que l'intégration devrait permettre, avec des exemples de phrases si c'est une nouvelle intention.
     validations:
       required: true
   - type: textarea
