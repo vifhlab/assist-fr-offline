@@ -4,6 +4,10 @@ Les changements notables de chaque version. Le format suit [Keep a Changelog](ht
 
 ## [Non publié]
 
+### Modifié
+
+- Les textes des réglages et des messages emploient un ton neutre, sans s'adresser directement à l'utilisateur. Les réponses de l'agent ne changent pas.
+
 ## [0.7.0] - 2026-12-30
 
 ### Modifié

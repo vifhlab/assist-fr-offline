@@ -14,10 +14,10 @@
         },
         "data_description": {
           "model": "Entre parenthèses, la mémoire ajoutée à Home Assistant. Les modèles fp16 et int8 en prennent moins, mais calculent plus lentement.",
-          "model_version": "La {version} est la plus récente : en la gardant, tu recevras aussi les suivantes avec les mises à jour de l'intégration. Une version plus ancienne reste en place tant que tu n'en choisis pas une autre.",
+          "model_version": "La {version} est la plus récente : en la gardant, les suivantes arrivent aussi avec les mises à jour de l'intégration. Une version plus ancienne reste en place jusqu'au choix d'une autre.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95.",
           "confirm_sensitive": "Alarme, serrures, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène : l'agent demande « tu confirmes ? » et attend un « oui ». L'action assist_fr_offline.process n'est pas concernée.",
-          "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles que tu as ajoutées. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
+          "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles ajoutées à la main. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
           "log_missed": "Note sur cette machine les phrases non comprises (500 au plus, codes masqués). Elles ne sont jamais envoyées, mais font partie des sauvegardes de Home Assistant. Pour les lire ou les effacer : l'action assist_fr_offline.missed_phrases."
         }
       }
@@ -29,7 +29,7 @@
   "options": {
     "step": {
       "init": {
-        "description": "{link}Télécharger le journal des phrases ratées ({count}){end_link}\n\nLe lien est valable dix minutes. Le fichier contient des phrases dites ou écrites chez toi : relis-le avant de le partager.",
+        "description": "{link}Télécharger le journal des phrases ratées ({count}){end_link}\n\nLe lien est valable dix minutes. Le fichier contient des phrases dites ou écrites dans la maison : le relire avant de le partager.",
         "data": {
           "model": "Modèle",
           "model_version": "Version du modèle",
@@ -40,10 +40,10 @@
         },
         "data_description": {
           "model": "Entre parenthèses, la mémoire ajoutée à Home Assistant. Les modèles fp16 et int8 en prennent moins, mais calculent plus lentement.",
-          "model_version": "La {version} est la plus récente : en la gardant, tu recevras aussi les suivantes avec les mises à jour de l'intégration. Une version plus ancienne reste en place tant que tu n'en choisis pas une autre.",
+          "model_version": "La {version} est la plus récente : en la gardant, les suivantes arrivent aussi avec les mises à jour de l'intégration. Une version plus ancienne reste en place jusqu'au choix d'une autre.",
           "threshold": "En dessous de ce seuil, la commande n'est pas exécutée. Les actions de sécurité (alarme, serrures, portail) exigent toujours au moins 0,95.",
           "confirm_sensitive": "Alarme, serrures, ouverture d'un portail ou d'un garage, arrêt d'une caméra, sirène : l'agent demande « tu confirmes ? » et attend un « oui ». L'action assist_fr_offline.process n'est pas concernée.",
-          "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles que tu as ajoutées. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
+          "hand_over": "Quand l'intégration n'a pas compris, Home Assistant essaie à son tour avec ses propres phrases, dont celles ajoutées à la main. Il agit sans demander confirmation : ce qui touche à l'alarme, aux serrures, aux portes, aux caméras et aux sirènes ne lui est jamais passé. L'action assist_fr_offline.process n'est pas concernée.",
           "log_missed": "Note sur cette machine les phrases non comprises (500 au plus, codes masqués). Elles ne sont jamais envoyées, mais font partie des sauvegardes de Home Assistant. Pour les lire ou les effacer : l'action assist_fr_offline.missed_phrases."
         }
       }
@@ -64,11 +64,11 @@
   "issues": {
     "model_unavailable": {
       "title": "Zélie : modèle indisponible",
-      "description": "Le modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nSi la connexion ou le serveur est en cause, un nouvel essai a lieu toutes les heures. Pour ne pas attendre, recharge l'intégration. Sans Internet, copie les fichiers du modèle ({files}) dans le dossier `{folder}` puis recharge l'intégration."
+      "description": "Le modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nSi la connexion ou le serveur est en cause, un nouvel essai a lieu toutes les heures. Pour ne pas attendre, recharger l'intégration. Sans Internet, copier les fichiers du modèle ({files}) dans le dossier `{folder}` puis recharger l'intégration."
     },
     "model_update_failed": {
       "title": "Zélie : nouveau modèle pas encore installé",
-      "description": "Le nouveau modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nLe modèle précédent reste en service. Si la connexion ou le serveur est en cause, un nouvel essai a lieu toutes les heures. Pour ne pas attendre, recharge l'intégration. Sans Internet, copie les fichiers du nouveau modèle ({files}) dans le dossier `{folder}` puis recharge l'intégration."
+      "description": "Le nouveau modèle n'a pas pu être téléchargé ou vérifié : {error}\n\nLe modèle précédent reste en service. Si la connexion ou le serveur est en cause, un nouvel essai a lieu toutes les heures. Pour ne pas attendre, recharger l'intégration. Sans Internet, copier les fichiers du nouveau modèle ({files}) dans le dossier `{folder}` puis recharger l'intégration."
     }
   },
   "services": {
