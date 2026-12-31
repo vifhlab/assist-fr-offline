@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Pour une phrase mal comprise, utiliser plutôt le modèle « Phrase mal comprise ».
-        Avant de coller un journal, retirer ce qui est propre à votre maison (noms, adresse, jetons). Ce ticket est public.
+        Avant de coller un journal, retirer ce qui est propre au logement (noms, adresse, jetons). Ce ticket est public.
   - type: textarea
     id: probleme
     attributes:
@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: Version de l'intégration
-      placeholder: 0.7.0
+      placeholder: 0.7.1
     validations:
       required: true
   - type: input
@@ -69,7 +69,7 @@ body:
       label: Diagnostics
       description: >-
         À partir de la version 0.4.4 : « Télécharger les diagnostics » sur la carte « Informations sur le service », puis glisser
-        le fichier ici. Il ne contient ni phrase, ni nom d'appareil, mais Home Assistant y ajoute votre fuseau horaire et la liste de vos intégrations
+        le fichier ici. Il ne contient ni phrase, ni nom d'appareil, mais Home Assistant y ajoute le fuseau horaire et la liste des intégrations
         personnalisées.
   - type: textarea
     id: journal

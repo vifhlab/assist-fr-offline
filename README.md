@@ -16,7 +16,7 @@
 **[Essayer la démo dans le navigateur](https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo)**, sans rien installer : l'intégration y répond et agit dans une maison fictive, et les phrases ne sont pas envoyées.
 
 - **Des phrases de tous les jours** : lampes, volets, chauffage, listes, météo, présence, et bien plus de façons de les dire qu'avec Assist d'origine.
-- **Les phrases sont comprises à la maison** : ni cloud, ni compte, ni abonnement. Internet ne sert qu'à télécharger le modèle.
+- **Les phrases sont comprises localement** : ni cloud, ni compte, ni abonnement. Internet ne sert qu'à télécharger le modèle.
 - **Pas besoin de carte graphique** : un simple processeur suffit, avec des versions légères prévues pour le Raspberry Pi.
 - **Des garde-fous** : confirmation avant d'ouvrir un portail ou de couper une alarme, et une question plutôt qu'une action quand un appareil est introuvable.
 
@@ -24,7 +24,7 @@
 
 D'origine, Assist compare la phrase à des tournures écrites d'avance : dite un peu autrement, elle n'est souvent pas comprise. Les grandes IA généralistes, comme ChatGPT, s'en sortent mieux, mais elles demandent un service en ligne ou une machine puissante.
 
-Zélie se place entre les deux, avec une petite IA entraînée uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : elle ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne sort pas non plus de la maison.
+Zélie se place entre les deux, avec une petite IA entraînée uniquement à comprendre les demandes domotiques en français, pour 54 à 273 Mo à télécharger selon le modèle choisi. Ce n'est pas un chatbot : elle ne fait pas la conversation et n'invente pas de réponse. À la voix, c'est le moteur de transcription choisi dans Assist qui écoute ; l'intégration comprend la phrase et agit. Avec un moteur local, la voix ne quitte pas non plus le réseau local.
 
 > **In English:** a Home Assistant custom integration that understands typed or transcribed voice commands in **French** and controls your home fully offline. Assist's built-in sentence matching misses many everyday phrasings, and a large language model needs a powerful machine or a cloud service. This sits in between: a small specialised AI model, [distilcamembert-ha-intents-fr](https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr), that understands far more phrasings and runs on the CPU, with int8 variants meant for small machines such as a Raspberry Pi. It adds a conversation agent for Assist and an `assist_fr_offline.process` action. It only handles French, so the rest of this page is in French.
 
@@ -34,7 +34,7 @@ Elle ajoute trois choses à Home Assistant :
 - une **action** `assist_fr_offline.process`, qui rend le plan calculé pour une phrase (les appels à faire, la réponse à dire ou la raison du refus), pour l'utiliser dans une automatisation ;
 - une **action** `assist_fr_offline.missed_phrases`, qui rend le journal des phrases ratées, s'il est activé.
 
-> Version 0.7.0. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
+> Version 0.7.1. À utiliser en connaissance de cause, surtout devant une alarme, une serrure ou un portail (voir [Sécurité](#sécurité)).
 
 ## Ce qu'elle sait faire
 
@@ -77,9 +77,9 @@ Il faut Home Assistant 2025.12 ou plus récent.
 2. Chercher « Zélie ».
 3. L'installer, puis redémarrer Home Assistant.
 
-Ce bouton ouvre directement sa page dans le Marketplace de votre Home Assistant :
+Ce bouton ouvre directement sa page dans le Marketplace de Home Assistant :
 
-[![Ouvrir ce dépôt dans le Marketplace de votre Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=zelie&category=integration)
+[![Ouvrir ce dépôt dans le Marketplace de Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vifhlab&repository=zelie&category=integration)
 
 ### Par HACS (Home Assistant 2025.12 à 2026.10)
 
@@ -100,7 +100,7 @@ L'intégration fonctionne de la même façon sur ces versions. Jusqu'à la 2026.
 
 ## Configuration
 
-[![Ouvrir votre Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
+[![Ouvrir Home Assistant et commencer la configuration de l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=assist_fr_offline)
 
 Paramètres > Appareils et services > Ajouter une intégration > « Zélie ». Six réglages :
 
@@ -119,7 +119,7 @@ Ces réglages se changent ensuite dans les options de l'intégration.
 
 Une fois ajoutée, sa page dans Home Assistant montre le modèle en service :
 
-<img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : version 0.6.3, modèle actif Complet int8, version 1.1." width="600">
+<img src="docs/integration.png" alt="Page de l'intégration dans Home Assistant : numéro de version, modèle actif Complet int8, version 1.1." width="600">
 
 L'intégration ajoute ensuite un assistant « Zélie » dans Paramètres > Assistants vocaux, sauf s'il en existe déjà un qui l'utilise. Il prend les moteurs de voix par défaut de Home Assistant, s'ils parlent français. Si ce sont ceux de Home Assistant Cloud, la voix passe donc par Internet ; la compréhension de la phrase, elle, reste sur la machine. L'assistant préféré ne change pas : pour utiliser celui-ci partout, le définir comme préféré dans son menu ⋮. S'il est supprimé, il ne revient pas. Quand l'intégration est supprimée, il reste dans la liste et répond avec l'agent de Home Assistant : le supprimer si besoin dans Paramètres > Assistants vocaux.
 

@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Merci de remplacer les noms propres à votre maison (prénoms, adresse, noms d'appareils trop particuliers) par des noms neutres. Ce ticket est public.
+        Merci de remplacer les noms propres au logement (prénoms, adresse, noms d'appareils trop particuliers) par des noms neutres. Ce ticket est public.
   - type: textarea
     id: phrase
     attributes:
@@ -46,6 +46,6 @@ body:
     id: version
     attributes:
       label: Version de l'intégration
-      placeholder: 0.7.0
+      placeholder: 0.7.1
     validations:
       required: true
